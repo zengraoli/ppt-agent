@@ -1,0 +1,37 @@
+[project]
+name = "ppt-agent"
+version = "0.1.0"
+description = "Chat-driven PPT generation agent (web app backend)"
+license = "Apache-2.0"
+requires-python = ">=3.11"
+dependencies = [
+  "fastapi>=0.115",
+  "uvicorn>=0.30",
+  "sqlalchemy>=2.0",
+  "pydantic>=2.7",
+  "pydantic-settings>=2.3",
+  "python-multipart>=0.0.9",
+  "python-dotenv>=1.0",
+  "openai>=1.60",
+  "httpx>=0.27",
+  "python-pptx>=1.0",
+  "Pillow>=10",
+  "fonttools[woff]>=4.50",
+  "lxml>=5",
+  "numpy>=1.26",
+  "pypdf>=4",
+  "python-docx>=1.1",
+  "openpyxl>=3.1",
+  "charset-normalizer>=3",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+
+[tool.setuptools.packages.find]
+include = ["app*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["live: calls real external APIs (OpenAI / DeepSeek); run with -m live"]
+addopts = "-m 'not live'"

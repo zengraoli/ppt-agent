@@ -1,0 +1,76 @@
+"""Template storage. Built-in templates live in assets/templates/<id>/, generated ones in data/templates/<id>/."""
+import json
+from pathlib import Path
+
+from ..config import get_settings
+
+PLAIN_ID = "plain"
+
+PLAIN = {
+    "id": PLAIN_ID, "name": "纯色简约", "source": "builtin",
+    "style_brief": "白底深灰文字，蓝色点缀，干净克制，适合任何场合。",
+    "palette": {"bg": "#FFFFFF", "primary": "#2F5BEA", "secondary": "#6B7A99", "accent": "#F2A33A",
+                "text": "#1F2430", "text_muted": "#5B6475"},
+    "fonts": {"title": "Noto Sans SC", "body": "Noto Sans SC"},
+    "backgrounds": {k: {"src": None, "color": "#FFFFFF", "is_dark": False,
+                        "safe_area": {"x": 0.08, "y": 0.08, "w": 0.84, "h": 0.84}} for k in ("cover", "section", "content")},
+}
+
+
+def template_dir(tid: str) -> Path | None:
+    s = get_settings()
+    for base in (s.builtin_templates_path, s.data_path / "templates"):
+        d = base / tid
+        if (d / "template.json").exists():
+            return d
+    return None
+
+
+def load_template(tid: str | None) -> dict:
+    if not tid or tid == PLAIN_ID:
+        return PLAIN
+    d = template_dir(tid)
+    if d is None:
+        return PLAIN
+    t = json.loads((d / "template.json").read_text(encoding="utf-8"))
+    t["id"] = tid
+    return t
+
+
+def bg_url(t: dict, kind: str) -> str | None:
+    src = t["backgrounds"][kind].get("src")
+    return f"/assets/templates/{t['id']}/{src}" if src else None
+
+
+def sync_builtin(db) -> None:
+    """Register built-in templates (assets/templates/*) in the templates table."""
+    from ..models import Template
+    base = get_settings().builtin_templates_path
+    if not base.exists():
+        return
+    for d in sorted(base.iterdir()):
+        f = d / "template.json"
+        if not f.exists():
+            continue
+        t = json.loads(f.read_text(encoding="utf-8"))
+        row = db.get(Template, d.name) or Template(id=d.name)
+        row.name, row.source, row.style_brief, row.dir_path = t["name"], "builtin", t.get("style_brief", ""), str(d)
+        db.merge(row)
+    db.commit()
+
+
+def info(t: dict, row=None) -> dict:
+    return {"id": t["id"], "name": t["name"], "source": "builtin" if t["id"] == PLAIN_ID else (row.source if row else t.get("source", "builtin")),
+            "style_brief": t.get("style_brief", ""), "palette": t["palette"], "fonts": t["fonts"],
+            "backgrounds": t["backgrounds"], "previews": {k: bg_url(t, k) for k in ("cover", "section", "content")},
+            "created_at": row.created_at.isoformat() if row and row.created_at else None}
+
+
+def list_all(db) -> list[dict]:
+    from sqlalchemy import select
+    from ..models import Template
+    out = [info(PLAIN)]
+    for row in db.scalars(select(Template).order_by(Template.created_at)):
+        if template_dir(row.id):
+            out.append(info(load_template(row.id), row))
+    return out

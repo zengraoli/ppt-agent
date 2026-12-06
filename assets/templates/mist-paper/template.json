@@ -1,0 +1,50 @@
+{
+  "id": "mist-paper",
+  "name": "雾彩纸境",
+  "source": "builtin",
+  "style_brief": "以暖白纹理纸承托低饱和的雾绿与珊瑚粉水彩，搭配浅驼金细框、宋体标题和疏朗留白，呈现柔和清新的手绘质感。",
+  "palette": {
+    "bg": "#F8F4EB",
+    "primary": "#BD9570",
+    "secondary": "#AABCB1",
+    "accent": "#E5B1A3",
+    "text": "#443A33",
+    "text_muted": "#67605B"
+  },
+  "fonts": {
+    "title": "Noto Serif SC",
+    "body": "Noto Sans SC"
+  },
+  "backgrounds": {
+    "cover": {
+      "src": "cover.jpg",
+      "safe_area": {
+        "x": 0.195,
+        "y": 0.056,
+        "w": 0.594,
+        "h": 0.889
+      },
+      "is_dark": false
+    },
+    "section": {
+      "src": "section.jpg",
+      "safe_area": {
+        "x": 0.102,
+        "y": 0.111,
+        "w": 0.734,
+        "h": 0.792
+      },
+      "is_dark": false
+    },
+    "content": {
+      "src": "content.jpg",
+      "safe_area": {
+        "x": 0.078,
+        "y": 0.028,
+        "w": 0.852,
+        "h": 0.944
+      },
+      "is_dark": false
+    }
+  }
+}

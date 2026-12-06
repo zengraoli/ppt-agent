@@ -1,0 +1,50 @@
+{
+  "id": "deep-blue-tech",
+  "source": "builtin",
+  "name": "深蓝科技",
+  "style_brief": "以深海蓝至午夜蓝的哑光渐变为底，用青色微光线条与细密数据点阵营造干净现代的科技感，适合产品发布与技术汇报。",
+  "palette": {
+    "bg": "#081329",
+    "primary": "#10365A",
+    "secondary": "#245B86",
+    "accent": "#2CE4F2",
+    "text": "#F2F8FF",
+    "text_muted": "#A9BED5"
+  },
+  "fonts": {
+    "title": "Noto Sans SC",
+    "body": "Noto Sans SC"
+  },
+  "backgrounds": {
+    "cover": {
+      "src": "cover.jpg",
+      "safe_area": {
+        "x": 0.086,
+        "y": 0.083,
+        "w": 0.828,
+        "h": 0.806
+      },
+      "is_dark": true
+    },
+    "section": {
+      "src": "section.jpg",
+      "safe_area": {
+        "x": 0.078,
+        "y": 0.083,
+        "w": 0.844,
+        "h": 0.806
+      },
+      "is_dark": true
+    },
+    "content": {
+      "src": "content.jpg",
+      "safe_area": {
+        "x": 0.016,
+        "y": 0.028,
+        "w": 0.969,
+        "h": 0.944
+      },
+      "is_dark": true
+    }
+  }
+}
