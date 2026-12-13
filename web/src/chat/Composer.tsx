@@ -45,7 +45,7 @@ export function Composer() {
   }
 
   return (
-    <div className="rounded-xl border border-line bg-chalk px-3 py-2 shadow-[0_2px_10px_rgba(23,51,45,0.04)]"
+    <div className="rounded-xl border border-line bg-chalk px-3 py-2 shadow-[0_2px_10px_rgba(0,0,0,0.5)]"
       onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); upload(e.dataTransfer.files) }}>
       {files.length > 0 && <div className="mb-2 flex flex-wrap gap-2">{files.map((f) => (
         <FileChip key={f.id} name={f.name} size={f.size} kind={f.kind} status={f.status} error={f.error} onRemove={() => setFiles(files.filter((x) => x.id !== f.id))} />
@@ -58,9 +58,9 @@ export function Composer() {
         <button title="上传文件" onClick={() => input.current?.click()} className="mb-1 p-1.5 text-graphite hover:text-ink cursor-pointer"><Paperclip size={18} /></button>
         <input ref={input} type="file" multiple accept={ACCEPT} hidden onChange={(e) => { upload(e.target.files); e.target.value = '' }} />
         {streaming
-          ? <button title="停止" onClick={stop} className="mb-0.5 flex h-8 w-8 items-center justify-center rounded-full bg-board text-on-board cursor-pointer"><Square size={12} fill="currentColor" /></button>
+          ? <button title="停止" onClick={stop} className="mb-0.5 flex h-8 w-8 items-center justify-center rounded-full bg-primary text-on-primary cursor-pointer"><Square size={12} fill="currentColor" /></button>
           : <button title="发送" onClick={submit} disabled={!text.trim() && !files.length}
-              className="mb-0.5 flex h-8 w-8 items-center justify-center rounded-full bg-board text-on-board disabled:opacity-40 cursor-pointer"><ArrowUp size={16} /></button>}
+              className="mb-0.5 flex h-8 w-8 items-center justify-center rounded-full bg-primary text-on-primary disabled:opacity-40 cursor-pointer"><ArrowUp size={16} /></button>}
       </div>
     </div>
   )

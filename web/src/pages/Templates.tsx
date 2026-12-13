@@ -1,4 +1,4 @@
-import { Plus, Sparkles, Trash2 } from 'lucide-react'
+import { FileUp, Plus, Sparkles, Trash2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { api } from '@/api/client'
@@ -9,8 +9,8 @@ import { Dialog, DialogContent } from '@/components/ui/overlay'
 import { SlideView } from '@/deck/SlideView'
 import { TemplateThumb } from '@/templates/TemplateThumb'
 
-const SOURCE = { builtin: '内置', generated: '自己生成', from_image: '按图片生成' } as const
-const FILTERS = [{ v: 'all', l: '全部' }, { v: 'builtin', l: '内置' }, { v: 'generated', l: '自己生成的' }, { v: 'from_image', l: '按图片生成的' }] as const
+const SOURCE = { builtin: '内置', generated: '自己生成', from_image: '按图片生成', imported: '导入的' } as const
+const FILTERS = [{ v: 'all', l: '全部' }, { v: 'builtin', l: '内置' }, { v: 'generated', l: '自己生成的' }, { v: 'from_image', l: '按图片生成的' }, { v: 'imported', l: '导入的' }] as const
 
 export function Swatches({ t }: { t: TemplateInfo }) {
   return (
@@ -36,6 +36,7 @@ export function TemplatePreview({ t, onClose, onDelete }: { t: TemplateInfo; onC
           <span>标题 {displayFont(fonts, t.fonts.title)} · 正文 {displayFont(fonts, t.fonts.body)}</span>
           <span>{SOURCE[t.source]}</span>
         </div>
+        {t.source === 'imported' && t.origin_file && <p className="mt-1 text-xs text-mist">导入自 {t.origin_file}，只取了风格；字体已换成开源字体。</p>}
         <div className="mt-4 grid grid-cols-3 gap-3">
           {samples.map((s) => <SlideView key={s.id} slide={s} width={292} className="rounded border border-line" />)}
         </div>
@@ -70,9 +71,12 @@ export default function Templates() {
         <div className="flex items-end justify-between">
           <div>
             <h1 className="font-serif text-[36px] font-semibold leading-[48px]">模板库</h1>
-            <p className="mt-2 text-sm text-graphite">一套模板包含三张背景、一组配色和一对字体。生成 PPT 时在大纲卡上选择。</p>
+            <p className="mt-2 text-sm text-graphite">一套模板包含背景、部件（外框、标题框、页码、装饰图）、配色和字体。生成 PPT 时在大纲卡上选择。</p>
           </div>
-          <Link to="/templates/new"><Button><Sparkles size={15} /> 生成新模板</Button></Link>
+          <div className="flex gap-2">
+            <Link to="/templates/import"><Button variant="secondary"><FileUp size={15} /> 导入 PPTX</Button></Link>
+            <Link to="/templates/new"><Button><Sparkles size={15} /> 生成新模板</Button></Link>
+          </div>
         </div>
         <div className="mt-6 flex gap-2">
           {FILTERS.map((f) => <Chip key={f.v} selected={filter === f.v} onClick={() => setFilter(f.v)}>{f.l}</Chip>)}

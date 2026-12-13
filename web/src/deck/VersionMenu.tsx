@@ -27,7 +27,7 @@ export function VersionMenu() {
   return (
     <Popover open={open} onOpenChange={(o) => { setOpen(o); if (o) refresh() }}>
       <PopoverTrigger className={cn('flex h-8 items-center gap-1.5 rounded-md px-2.5 text-[13px] hover:bg-paper cursor-pointer', preview && 'bg-paper')}>
-        <Clock size={15} /> 版本 {versionSeq} <ChevronDown size={13} />
+        <Clock size={15} /> <span className="hidden @[30rem]:inline">版本</span> {versionSeq} <ChevronDown size={13} />
       </PopoverTrigger>
       <PopoverContent className="w-[300px] p-2">
         <div className="px-2 pb-2 pt-1 text-[13px] font-medium">版本历史</div>

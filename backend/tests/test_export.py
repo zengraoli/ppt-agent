@@ -87,3 +87,60 @@ def test_all_xml_parts_well_formed(client, deck_id, embed):
     tags = [c.tag.rsplit("}", 1)[1] for c in root]
     if embed:
         assert tags[tags.index("notesSz") + 1] == "embeddedFontLst"
+
+
+@pytest.fixture()
+def deck16(client):
+    """All 16 layouts (app/layout/samples.py) plus one locked decor element, stored as a deck."""
+    import base64
+    from app import db
+    from app.layout.engine import layout_deck, theme_for
+    from app.layout.samples import sample_contents
+    from app.models import Conversation
+    from app.services.assets import asset_url, save_asset
+    from app.services.deck_ops import create_deck
+    from app.services.templates import load_template
+    png = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==")
+    s = db.SessionLocal()
+    a = save_asset(s, png, "sample")
+    t = load_template("mist-paper")
+    images = {"sample": {"url": asset_url(a), "width": 1, "height": 1}}
+    deck = layout_deck(sample_contents("sample"), t, theme_for(t), images, "16 版式", "deck16")
+    deck["slides"][3]["elements"].insert(0, {"id": "frame1", "type": "shape", "x": 12, "y": 12, "w": 1256, "h": 696, "locked": True,
+                                             "role": "decor", "shape": {"kind": "rect", "fill": None, "stroke": "#8E9B03", "stroke_width": 2}})
+    conv = Conversation(title="t")
+    s.add(conv)
+    s.commit()
+    create_deck(s, conv, deck)
+    s.close()
+    return deck
+
+
+@pytest.mark.parametrize("embed", [0, 1])
+def test_export_16_layouts(client, deck16, embed):
+    from lxml import etree
+    r = client.get("/api/decks/deck16/export.pptx", params={"embed_fonts": embed})
+    assert r.status_code == 200
+    z = zipfile.ZipFile(io.BytesIO(r.content))
+    for n in z.namelist():
+        if n.endswith((".xml", ".rels")):
+            etree.fromstring(z.read(n))
+    prs = Presentation(io.BytesIO(r.content))
+    deck = client.get("/api/decks/deck16").json()
+    assert len(prs.slides) == 16
+    for slide, ds in zip(prs.slides, deck["slides"]):
+        # every text element is its own editable text box with the same text
+        texts = sorted(sh.text_frame.text for sh in slide.shapes if sh.has_text_frame and sh.text_frame.text)
+        want = sorted("\n".join(p["text"] for p in e["text"]["paragraphs"]) for e in ds["elements"] if e["type"] == "text")
+        assert texts == want, ds["layout"]
+        names = [sh.name for sh in slide.shapes]
+        icons = [e for e in ds["elements"] if e["type"] == "icon"]
+        assert sum(1 for sh in slide.shapes if sh.name.startswith("icon:") and sh.shape_type == 13) == len(icons)  # 13 = PICTURE
+        arrows = [e for e in ds["elements"] if (e.get("shape") or {}).get("arrow") == "end"]
+        tails = slide._element.findall(".//{http://schemas.openxmlformats.org/drawingml/2006/main}tailEnd")
+        assert len(tails) == len(arrows) and all(t.get("type") == "triangle" for t in tails)
+        if ds["layout"] == "table":
+            assert sum(1 for n in names if n.startswith("cell:")) == 16 and not any(sh.has_table for sh in slide.shapes if hasattr(sh, "has_table"))
+    flow = deck["slides"][[s["layout"] for s in deck["slides"]].index("flow")]
+    assert len([e for e in flow["elements"] if e["type"] == "icon"]) == 4
+    assert "decor:frame1" in [sh.name for sh in prs.slides[3].shapes]

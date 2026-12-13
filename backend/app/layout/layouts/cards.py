@@ -1,33 +1,26 @@
-from ..measure import fit_text
-from .base import Ctx, place
+from .base import FS, LH_BODY, LH_TITLE, Ctx, column_height, fit_columns, page_frame, place, stack
 
-PAD = 28
-INNER_GAP = 14
+PAD = 24
 
 
 def layout(ctx: Ctx, c: dict) -> None:
-    a = ctx.area
-    t = ctx.title(c.get("title", ""))
+    body = page_frame(ctx, c)
     items = (c.get("items") or [])[:4]
     n = max(1, len(items))
     gap = 24 if n > 2 else 32
-    top = t["y"] + t["h"] + 40
-    region_h = a.bottom - top
-    w = (a.w - gap * (n - 1)) / n
+    w = (body.w - gap * (n - 1)) / n
     inner = w - 2 * PAD
-    tb = ctx.bold_ok(ctx.title_font)
-    # one title size and one body size across all cards so they look uniform
-    t_size = min(fit_text([it["title"]], ctx.title_font, tb, inner, 2 * 1.3 * 30, 30, 18, 1.3, max_lines=2).size for it in items) if items else 26
-    t_h = max(fit_text([it["title"]], ctx.title_font, tb, inner, 999, t_size, t_size, 1.3).height for it in items) if items else 0
-    body_max_h = region_h - 2 * PAD - t_h - INNER_GAP
-    b_size = min(fit_text([it["text"]], ctx.body_font, False, inner, body_max_h, 24, 14, 1.6).size for it in items) if items else 20
-    b_h = max(fit_text([it["text"]], ctx.body_font, False, inner, 999, b_size, b_size, 1.6).height for it in items) if items else 0
-    card_h = min(region_h, 2 * PAD + t_h + INNER_GAP + b_h + 4)  # shrink to content
-    y = place(top, a.bottom, card_h)
-    for i, it in enumerate(items):
-        x = a.x + i * (w + gap)
-        ctx.rect(x, y, w, card_h, ctx.card, radius=14)
-        ctx.text_el(x + PAD, y + PAD, inner, t_h + 2, [it["title"]], role="item_title", family=ctx.title_font,
-                    size_max=t_size, size_min=t_size, color=ctx.text, bold=True, line_height=1.3)
-        ctx.text_el(x + PAD, y + PAD + t_h + INNER_GAP, inner, card_h - 2 * PAD - t_h - INNER_GAP, [it["text"]], role="item_text",
-                    family=ctx.body_font, size_max=b_size, size_min=14, color=ctx.muted, line_height=1.6)
+    tf, tb = ctx.title_font, True
+    specs = {"t": {"family": tf, "bold": tb, "fs": FS["sub"], "lh": LH_TITLE, "gap": 12, "color": ctx.text_on(ctx.card)},
+             "b": {"family": ctx.body_font, "bold": False, "fs": FS["body"], "lh": LH_BODY, "gap": 0, "color": ctx.text_on(ctx.card, True)}}
+    cols = [[{"key": "t", "paras": [it.get("title", "")], "role": "item_title"},
+             {"key": "b", "paras": [it.get("text", "")], "role": "item_text"}] for it in items]
+    sizes, hs, ok = fit_columns(ctx, cols, inner, body.h, specs, extra_h=2 * PAD)
+    if not ok:
+        ctx.overflow = True
+    card_h = min(body.h, max(column_height(col, h, specs) for col, h in zip(cols, hs)) + 2 * PAD + 4) if hs else 0
+    y = place(body.y, body.bottom, card_h)
+    for i, col in enumerate(cols):
+        x = body.x + i * (w + gap)
+        ctx.card_box(x, y, w, card_h)
+        stack(ctx, x + PAD, y + PAD, inner, col, hs[i], sizes, specs)

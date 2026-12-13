@@ -34,7 +34,7 @@ export function QuestionsCard({ questions, intro, answered }: { questions: Quest
               {q.allow_custom !== false && (
                 picked[q.id] === '__custom'
                   ? <input autoFocus value={custom[q.id] ?? ''} onChange={(e) => setCustom({ ...custom, [q.id]: e.target.value })} placeholder="自己填"
-                      className="h-[30px] w-40 rounded-full border border-board px-3 text-[13px] outline-none" />
+                      className="h-[30px] w-40 rounded-full border border-primary px-3 text-[13px] outline-none" />
                   : <Chip disabled={answered} onClick={() => setPicked({ ...picked, [q.id]: '__custom' })}>自己填</Chip>
               )}
             </div>

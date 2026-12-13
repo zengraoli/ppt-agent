@@ -123,7 +123,8 @@ def check_budget(n: int) -> None:
 
 
 def generate_template(db: Session, style_text: str, reference: bytes | None = None, name: str | None = None,
-                      conversation_id: str | None = None, progress: Callable[[str, str, str], None] = lambda *a: None) -> dict:
+                      conversation_id: str | None = None, progress: Callable[[str, str, str], None] = lambda *a: None,
+                      extra_refs: list[bytes] | None = None) -> dict:
     """progress(step, label, state) with state in {start, done}. Returns the template info dict."""
     from .templates import info, load_template
     check_budget(3)
@@ -132,6 +133,8 @@ def generate_template(db: Session, style_text: str, reference: bytes | None = No
     content = [{"type": "input_text", "text": f"风格描述：{style_text or '按参考图的风格'}"}]
     if reference:
         content.append({"type": "input_image", "image_url": _small(reference)})
+    for extra in extra_refs or []:  # more pages of the same reference (style only; the first one guides the backgrounds)
+        content.append({"type": "input_image", "image_url": _small(extra)})
     spec = structured(SPEC_INSTRUCTIONS, content, "style_spec", SPEC_SCHEMA)
     progress("spec", "提炼风格", "done")
     tid = new_id()
@@ -159,7 +162,7 @@ def generate_template(db: Session, style_text: str, reference: bytes | None = No
         backgrounds[kind] = {"src": f"{kind}.jpg", "safe_area": safe_area(png), "is_dark": check["is_dark"], "has_text": check["has_text"]}
         progress(kind, label, "done")
     progress("safe", "识别留白区域", "done")
-    tpl = {"id": tid, "name": (name or spec["name"]).strip()[:20], "source": "from_image" if reference else "generated",
+    tpl = {"version": 2, "id": tid, "name": (name or spec["name"]).strip()[:20], "source": "from_image" if reference else "generated",
            "style_brief": spec["style_brief"], "palette": spec["palette"],
            "fonts": {"title": family_for_category(spec["font_pair"]["title_category"]),
                      "body": family_for_category(spec["font_pair"]["body_category"])},
@@ -183,16 +186,11 @@ def _jpeg(data: bytes) -> bytes:
 
 
 def sample_slides(t: dict) -> list[dict]:
-    """Three sample pages rendered with a template (cover, cards, bullets)."""
+    """Six sample pages rendered with a template: cover, toc, section, flow, icon_cards, table."""
     from ..layout.engine import layout_slide, theme_for
+    from ..layout.samples import SAMPLES
     theme = theme_for(t)
-    samples = [
-        {"layout": "cover", "title": "模板标题示例", "subtitle": "副标题写在这里", "notes": ""},
-        {"layout": "cards", "title": "内容页示例", "items": [{"title": "第一点", "text": "简短的说明文字"}, {"title": "第二点", "text": "简短的说明文字"},
-                                                          {"title": "第三点", "text": "简短的说明文字"}], "notes": ""},
-        {"layout": "section", "title": "章节标题", "subtitle": "一句话说明这一部分", "notes": ""},
-    ]
-    return [layout_slide(c, t, theme, {}) for c in samples]
+    return [layout_slide(SAMPLES[k], t, theme, {}, page_index=i + 1) for i, k in enumerate(("cover", "toc", "section", "flow", "icon_cards", "table"))]
 
 
 def template_path(tid: str) -> Path | None:

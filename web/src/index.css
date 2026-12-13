@@ -1,23 +1,27 @@
 @import "tailwindcss";
 
-/* Design tokens from the Figma file (variables on screens 01 and 04). */
+/* Design tokens: dark theme (Figma variable collection `ppt-agent`, mode 深色; task doc v0.2 section 3.1). */
 @theme {
-  --color-board: #17332d;
-  --color-board-raised: #24483f;
-  --color-on-board: #e9efea;
-  --color-on-board-muted: #9db3aa;
-  --color-ink: #1a1f1d;
-  --color-graphite: #66706b;
-  --color-mist: #9aa39e;
-  --color-line: #dde1dd;
-  --color-paper: #f5f6f4;
-  --color-screen: #eef0ed;
-  --color-chalk: #ffffff;
-  --color-laser: #e2382c;
+  --color-board: #000000;
+  --color-board-raised: #232323;
+  --color-on-board: #ededed;
+  --color-on-board-muted: #8c8c8c;
+  --color-screen: #0f0f0f;
+  --color-chalk: #181818;
+  --color-paper: #222222;
+  --color-ink: #f0f0f0;
+  --color-graphite: #a6a6a6;
+  --color-mist: #858585;
+  --color-line: #2c2c2c;
+  --color-laser: #f0503f;
+  --color-primary: #f2f2f2;
+  --color-on-primary: #000000;
+  --color-select: #4c8dff;
   --font-sans: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
   --font-serif: "Noto Serif SC", "Songti SC", "SimSun", serif;
 }
 
+html { color-scheme: dark; }
 html, body, #root { height: 100%; }
 body { margin: 0; background: var(--color-screen); color: var(--color-ink); font-family: var(--font-sans);
   font-size: 14px; line-height: 22px; -webkit-font-smoothing: antialiased; }
@@ -34,9 +38,9 @@ body { margin: 0; background: var(--color-screen); color: var(--color-ink); font
 .markdown ul, .markdown ol { margin: 4px 0 8px; padding-left: 20px; }
 .markdown ul { list-style: disc; }
 .markdown ol { list-style: decimal; }
-.markdown a { color: var(--color-board); text-decoration: underline; text-underline-offset: 2px; }
+.markdown a { color: var(--color-ink); text-decoration: underline; text-underline-offset: 2px; }
 .markdown strong { font-weight: 600; }
 .markdown code { background: var(--color-paper); padding: 0 4px; border-radius: 4px; font-size: 13px; }
 .markdown h1, .markdown h2, .markdown h3 { font-weight: 600; margin: 8px 0 4px; }
 
-.scrollbar-thin { scrollbar-width: thin; scrollbar-color: #c9cfca transparent; }
+.scrollbar-thin { scrollbar-width: thin; scrollbar-color: #3a3a3a transparent; }

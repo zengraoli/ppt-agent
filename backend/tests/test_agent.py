@@ -82,7 +82,7 @@ def test_clarify_once_then_outline_then_generate(client, monkeypatch):
     assert "ask_user" in tool_names(fake.requests[0])
     qs = [d for e, d in ev if e == "questions"]
     assert len(qs) == 1 and len(qs[0]["questions"]) == 3  # capped at 3
-    assert ev[-1] == ("done", {"stage": "clarify"})
+    assert ev[-1][0] == "done" and ev[-1][1]["stage"] == "clarify"
 
     edited = json.loads(json.dumps(OUTLINE))
     ev, fake = run(client, monkeypatch, [[call("propose_outline", {"outline": OUTLINE}, "c2")]], cid,
@@ -134,7 +134,7 @@ def test_write_slides_rejects_invalid(client, monkeypatch):
     c.outline_json = json.dumps(OUTLINE)
     s.commit()
     s.close()
-    bad = [{"layout": "bullets", "title": "这是一个特别特别特别特别特别特别长的标题超过二十四个字", "points": ["a"], "notes": "n"}]
+    bad = [{"layout": "bullets", "title": "这是一个特别特别特别特别特别特别特别特别特别特别长的标题超过三十四个字", "points": ["a"], "notes": "n"}]
     ev, fake = run(client, monkeypatch, [[call("write_slides", {"slides": bad}, "c1")], "好的我缩短。"], cid, {"text": "生成"})
     out = json.loads(fake.requests[1]["input"][-1]["output"])
     assert "error" in out and out["problems"][0]["page"] == 1
@@ -173,3 +173,118 @@ def test_manual_save_versions_and_restore(client, monkeypatch):
 def test_prompt_forbids_placeholders_and_phantom_figures():
     from app.agent.prompts import SYSTEM
     assert "不要写占位符" in SYSTEM and "不要描述页面上不存在的示意图" in SYSTEM
+
+
+def _conv(**kw):
+    from app import db
+    from app.models import Conversation
+    s = db.SessionLocal()
+    c = Conversation(**kw)
+    s.add(c)
+    s.commit()
+    cid = c.id
+    s.close()
+    return cid
+
+
+def test_title_follows_outline_unless_renamed(client, monkeypatch):
+    long_first = "帮我做一份关于大熊猫保护现状和未来行动的十页演示文稿谢谢"
+    cid = client.post("/api/conversations", json={}).json()["id"]
+    run(client, monkeypatch, [[call("propose_outline", {"outline": OUTLINE}, "c1")]], cid, {"text": long_first})
+    assert client.get(f"/api/conversations/{cid}").json()["title"] == long_first[:24]
+    run(client, monkeypatch, [[call("write_slides", {"slides": SLIDES}, "c2")], "好了"], cid, {"outline_approval": {**OUTLINE, "title": "大熊猫：数量回升之后的保护重点" * 3}})
+    assert client.get(f"/api/conversations/{cid}").json()["title"] == ("大熊猫：数量回升之后的保护重点" * 3)[:40]
+
+    cid2 = client.post("/api/conversations", json={}).json()["id"]
+    run(client, monkeypatch, [[call("propose_outline", {"outline": OUTLINE}, "c1")]], cid2, {"text": long_first})
+    client.patch(f"/api/conversations/{cid2}", json={"title": "我自己起的名字"})
+    run(client, monkeypatch, [[call("write_slides", {"slides": SLIDES}, "c2")], "好了"], cid2, {"outline_approval": OUTLINE})
+    assert client.get(f"/api/conversations/{cid2}").json()["title"] == "我自己起的名字"
+
+
+def test_outline_schema_new_fields_and_cleanup(client, monkeypatch):
+    from app.agent.tools_flow import OUTLINE as SCHEMA
+    slide_props = SCHEMA["properties"]["sections"]["items"]["properties"]["slides"]["items"]["properties"]
+    assert {"layout", "points", "visual"} <= set(slide_props) and {"goal", "storyline", "sources"} <= set(SCHEMA["properties"])
+    o = json.loads(json.dumps(OUTLINE))
+    o.update(goal="记住三件事", storyline="数量回升但威胁仍在",
+             sources=[{"title": f"来源{i % 10}", "url": f"https://e.com/{i % 10}"} for i in range(14)])
+    o["sections"][1]["slides"][1].update(layout="flow", points=["a", "b", "c"], visual="地图")
+    o["sections"][1]["slides"][2]["layout"] = "pyramid"
+    cid = client.post("/api/conversations", json={}).json()["id"]
+    ev, _ = run(client, monkeypatch, [[call("propose_outline", {"outline": o}, "c1")]], cid, {"text": "大熊猫"})
+    got = next(d for e, d in ev if e == "outline")["outline"]
+    assert len(got["sources"]) == 8 and len({s["url"] for s in got["sources"]}) == 8
+    assert got["sections"][1]["slides"][1]["layout"] == "flow" and got["sections"][1]["slides"][1]["visual"] == "地图"
+    assert "layout" not in got["sections"][1]["slides"][2]
+    assert got["goal"] == "记住三件事" and got["storyline"]
+
+
+def test_reasoning_effort_by_stage(client, monkeypatch):
+    from app.agent.loop import reasoning_effort
+    from app.models import Conversation
+    for stage in ("intake", "clarify", "outline", "generating"):
+        assert reasoning_effort(Conversation(stage=stage)) == "medium"
+    assert reasoning_effort(Conversation(stage="ready")) == "low"
+    cid = client.post("/api/conversations", json={}).json()["id"]
+    _, fake = run(client, monkeypatch, ["你好"], cid, {"text": "你好"})
+    assert fake.requests[0]["reasoning"] == {"effort": "medium"}
+
+
+def test_prompt_research_and_outline_rules():
+    from app.agent.prompts import SYSTEM
+    assert "web_search 2–4 次" in SYSTEM and "outline.sources" in SYSTEM
+    assert "不用问句" in SYSTEM and "3–5 条" in SYSTEM and "相邻两页不用同一种内容版式" in SYSTEM
+
+
+def test_write_slides_soft_rules_and_too_little(client, monkeypatch):
+    """Soft over-length is accepted; a thin content page is saved and reported once."""
+    from app import db
+    from app.models import Conversation
+    cid = client.post("/api/conversations", json={}).json()["id"]
+    se = db.SessionLocal()
+    c = se.get(Conversation, cid)
+    c.outline_json = json.dumps(OUTLINE)
+    se.commit()
+    se.close()
+    rich = "第四次全国大熊猫调查显示野生种群 1864 只，比第三次调查增长 16.8%，栖息地面积扩大到 258 万公顷"
+    slides = [SLIDES[0],
+              {"layout": "bullets", "title": "野外种群：二十年增长近两成，栖息地连成片区域", "points": [rich, rich], "notes": "讲数据。" * 10},
+              {"layout": "flow", "title": "保护流程", "steps": [{"title": "调查"}, {"title": "评估"}, {"title": "行动"}], "notes": "讲流程。" * 10},
+              SLIDES[-1]]
+    ev, fake = run(client, monkeypatch, [[call("write_slides", {"slides": slides}, "c1")], "好"], cid, {"text": "生成"})
+    out = json.loads(fake.requests[1]["input"][-1]["output"])
+    assert out["ok"] and "too_little" in out and "第 3 页" in out["too_little"] and "第 2 页" not in out["too_little"]
+    conv = client.get(f"/api/conversations/{cid}").json()
+    deck = client.get(f"/api/decks/{conv['deck_id']}").json()
+    assert [e["text"]["paragraphs"][0]["text"] for s in deck["slides"] for e in s["elements"] if e.get("role") == "page_number"] == ["02", "03"]
+    flow_id = deck["slides"][2]["id"]
+    thin = {"slide_id": flow_id, "content": {**slides[2], "title": "保护流程：三步"}}
+    ev, fake = run(client, monkeypatch, [[call("update_slide", thin, "c2")], "好"], cid, {"text": "改标题"})
+    out = json.loads(fake.requests[1]["input"][-1]["output"])
+    assert out["ok"] and "too_little" not in out  # reminded only once per page
+    ev, fake = run(client, monkeypatch, [[call("move_slide", {"slide_id": flow_id, "to_index": 2}, "c3")], "好"], cid, {"text": "移一下"})
+    deck = client.get(f"/api/decks/{conv['deck_id']}").json()
+    assert [e["text"]["paragraphs"][0]["text"] for s in deck["slides"] for e in s["elements"] if e.get("role") == "page_number"] == ["02", "03"]
+    assert deck["slides"][1]["id"] == flow_id
+
+
+def test_title_set_when_message_has_attachments(client, monkeypatch, tmp_path):
+    """_wait_files() calls expire_all(); the automatic title must already be saved by then."""
+    from app.services import files
+    monkeypatch.setattr(files, "summarize", lambda text, name: text[:200])
+    cid = client.post("/api/conversations", json={}).json()["id"]
+    p = tmp_path / "资料.txt"
+    p.write_text("第一段资料。" * 20, encoding="utf-8")
+    with open(p, "rb") as fh:
+        fid = client.post(f"/api/conversations/{cid}/files", files={"file": (p.name, fh)}).json()["id"]
+    text = "根据资料做一份关于城市阳台种菜的十页演示文稿，给社区居民看"
+    run(client, monkeypatch, ["好的"], cid, {"text": text, "file_ids": [fid]})
+    assert client.get(f"/api/conversations/{cid}").json()["title"] == text[:24]
+    assert next(c for c in client.get("/api/conversations").json() if c["id"] == cid)["title"] == text[:24]
+
+
+def test_prompt_limits_lead_and_takeaway():
+    from app.agent.prompts import SYSTEM
+    assert "lead 和 takeaway 不要每页都加" in SYSTEM and "最多用在一半的内容页" in SYSTEM
+    assert "内容页每页 200–300 字" in SYSTEM and "把省下的字数写进正文" in SYSTEM

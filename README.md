@@ -4,7 +4,9 @@
 
 - 左边对话，右边 PPT（参考 Kimi 的交互）；单用户、无登录，数据存在本机 SQLite。
 - 主 agent：OpenAI `gpt-6.2-sol`（Responses API，无状态）；画图：`gpt-image-2.6-sunburst`（模板背景）/ `gpt-image-2.6-flare`（配图）；搜索：DeepSeek。
-- 模板 = 三张无字背景图 + 配色 + 字体，文字全是真正的文本框。模板工坊可以按风格描述或参考图生成新模板。
+- 模板 = 背景图 + 部件（外框、标题框、页码位置、装饰图）+ 卡片 / 色带 / 结论条的配色 + 字体，文字全是真正的文本框。模板工坊可以按风格描述或参考图生成新模板，也可以导入自己的 PPTX 模板（只取风格）。
+- 16 种版式：封面、目录、章节页、结束页、结论、大图，以及 10 种内容版式（要点、卡片、图文、流程、时间线、表格、左右对比、分阶段、图标卡片、数字指标）。默认做信息密的 PPT：内容页 200–300 字，正文 12–16 磅，可以带导语、结论条、来源和页码。
+- 界面是深色的，侧边栏常驻、可收起、可拖宽。
 - 协议：Apache-2.0。字体全部是 SIL OFL 1.1。
 
 ## 环境要求
@@ -36,6 +38,7 @@ cd web && npm install && cd ..
 | 变量 | 说明 |
 |---|---|
 | `OPENAI_API_KEY` | OpenAI 密钥 |
+| `OPENAI_REASONING_EFFORT` / `OPENAI_REASONING_EFFORT_PLAN` | 推理强度：生成后的修改默认 `low`；提问、规划大纲、生成整份 PPT 默认 `medium` |
 | `OPENAI_PROXY_URL` | 访问 OpenAI 的代理，形如 `http://user:pass@host:port`。只挂在 OpenAI 的 HTTP 客户端上，不会设成全局代理 |
 | `OPENAI_TEXT_MODEL` / `OPENAI_IMAGE_MODEL` / `OPENAI_IMAGE_MODEL_FAST` | 默认 `gpt-6.2-sol` / `gpt-image-2.6-sunburst` / `gpt-image-2.6-flare` |
 | `DEEPSEEK_API_KEY` / `DEEPSEEK_BASE_URL` | 搜索工具，直连 |
@@ -44,6 +47,12 @@ cd web && npm install && cd ..
 | `IMAGE_CALL_LIMIT` | 可选，图像模型调用总次数上限（0 = 不限），按 `data/image_calls.jsonl` 计数 |
 
 密钥只放在 `.env`（已在 `.gitignore` 里），不要写进代码或提交。
+
+调用记录：图像模型的每次调用记在 `data/image_calls.jsonl`；DeepSeek 的每次搜索 / 抓取网页记在 `data/search_calls.jsonl`（时间、对话 id、工具、搜索词或网址、返回条数、是否成功、耗时、DeepSeek 的 trace id），后端日志里也各有一行。按对话、按天或按工具汇总：
+
+```bash
+python scripts/search_usage.py --by conversation   # 或 --by day / --by tool，可加 --since 2026-12-01 --until 2026-12-31 --json
+```
 
 ## 启动
 
@@ -54,7 +63,7 @@ cd web && npm install && cd ..
 cd backend
 python -m uvicorn app.main:app --port 8000
 
-# 终端 2：前端 http://localhost:5173（/api、/assets、/fonts 代理到后端）
+# 终端 2：前端 http://localhost:5173（/api、/assets、/fonts、/icons 代理到后端）
 cd web
 npm run dev
 ```
@@ -73,12 +82,15 @@ python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
 ## 使用
 
 1. 首页写主题（可上传 PDF / Word / PPT / Excel / CSV / Markdown / TXT / 图片），可选模板，点"开始"。
+   agent 会自己决定怎么看文件：文档读文字；截图里的公式、表格直接看图；PDF 要看版式、配色或图表时直接看页面（资料可以整份看）。
+   PDF 当模板用时（例如"ppt 的模板是 pdf 的"），agent 会挑几页渲染成图片，按它的风格生成新模板。没有文字层的 PDF（扫描件、图片导出的设计稿）也能上传。
 2. 信息不够时 agent 会问一轮（最多 3 个问题，带默认值）。
-3. 在大纲卡上改标题、增删页、换模板、选配图方式（AI 生成 / 从相关新闻里找图 / 不配图），点"确认并生成"。
+3. 主题涉及事实和数据时，agent 先搜索资料再出大纲。大纲卡上能看到并修改听众、目标、主线，每页的结论式标题、要点和建议版式，底部列出参考来源；可以增删页、换模板、选配图方式（AI 生成 / 从相关新闻里找图 / 不配图），点"确认并生成"。
 4. 右侧逐页出现 PPT。编辑模式：单击选中、拖动缩放、双击改字、浮动条改字体字号颜色加粗对齐、换图、Delete 删除、Ctrl+Z / Ctrl+Y；缩略图列可新增、复制、删除、拖动排序；下方改备注。修改 2 秒后自动保存。
 5. 标注模式：在页面上点一下写"这里怎么改"，可以连续标多处，一次发给 agent。也可以直接在对话里说"第 3 页改成……"。
 6. 顶栏：版本历史（查看、回退）、放映、导出（PPTX 可嵌入字体 / PDF / 图片）。
-7. 左侧"模板库"：浏览、预览、删除自己生成的模板；"模板工坊"按风格描述或参考图生成新模板。
+7. 左侧"模板库"：浏览、预览、删除自己生成或导入的模板；"模板工坊"按风格描述或参考图生成新模板；"导入 PPTX"把常用的 PPTX 模板导进来（也可以在对话里上传 PPTX 并说"用我给的模板做"）。
+8. 侧边栏：顶部按钮收起 / 展开，拖右边缘调宽度（200–480 像素，双击复位），刷新后保持。旧 PPT 不会自动换成新排版，可以用 `python scripts/relayout_deck.py DECK_ID --copy` 重排成一份新的。
 
 ## 测试
 
@@ -97,8 +109,9 @@ backend/app/    FastAPI：agent 循环和工具、排版引擎、服务（解析
 web/src/        React + TypeScript + Vite + Tailwind v4
 assets/fonts/   字体清单和协议（字体文件由脚本下载）
 assets/templates/ 内置模板（背景图 + template.json）
-scripts/        字体下载、样例数据、安全区重算
-docs/           需求清单和技术方案（todolist-v0.1.md、todolist-task-v0.1.md）
+assets/icons/   Lucide 图标子集（ISC 协议，PNG + icons.json）
+scripts/        字体下载、图标生成、样例数据（16 种版式）、重新排版
+docs/           需求清单和技术方案（v0.2：todolist-v0.2.md、todolist-task-v0.2.md；v0.1 的两份也在）
 experiments/    Phase 0 验证脚本
 ```
 
@@ -106,4 +119,9 @@ experiments/    Phase 0 验证脚本
 
 - 开发机上没有 Microsoft PowerPoint，导出的 PPTX 只在 WPS 里验证过（打开、文字可编辑、背景和备注、嵌入字体显示）。
 - PDF 和图片导出是浏览器截图，PDF 里的文字不能选中。
-- 新闻图片可能有版权，v0.1 只记录并显示图源，公开发布前需要重新评估。
+- 新闻图片可能有版权，只记录并显示图源，公开发布前需要重新评估。
+- 表格用文本框和线条拼成，不是 PPT 原生表格：每一格都能改字，但不能整行整列调整。图标导出后是图片，可以替换，不能改线条。
+- 导入 PPTX 模板只取风格（背景、外框、标题框、装饰图、配色），不复刻模板里每一页的图示，示例照片和占位文字会丢掉；模板里的字体（微软雅黑等）会换成开源字体。
+- 没有 Office 的机器（例如 Linux）上导入模板时，缩略图是程序画的结构预览，组合、自由曲线、图示这类装饰可能取不全。
+- 导入的模板只存在本机的 `data/templates/` 下，不进仓库，也不提供给别人。
+- 默认字号偏小（适合发给别人看），投影演讲时可能需要自己放大。

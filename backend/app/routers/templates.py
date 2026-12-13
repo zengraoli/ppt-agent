@@ -1,6 +1,6 @@
 import shutil
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
@@ -107,6 +107,75 @@ def generate(body: GenerateIn):
             q.put(sse("error", {"message": err.message}))
         finally:
             db.close()
+            q.put(None)
+
+    threading.Thread(target=work, daemon=True).start()
+
+    def relay():
+        while (chunk := q.get()) is not None:
+            yield chunk
+    return StreamingResponse(relay(), media_type="text/event-stream", headers={"Cache-Control": "no-cache"})
+
+
+@router.post("/import")
+async def import_template(request: Request):
+    """Import a .pptx as a template. multipart (file, name?) or JSON {file_id, name?} for a file uploaded in a conversation.
+    Streams SSE: progress (读取文件 / 识别页面类型 / 提取部件 / 生成预览), then done {template, samples, report} or error."""
+    import queue
+    import tempfile
+    import threading
+    from pathlib import Path
+
+    from fastapi.responses import StreamingResponse
+
+    from ..agent.loop import sse
+    from ..db import SessionLocal
+    from ..errors import describe_exception
+    from ..models import File
+    from ..services.template_build import import_pptx
+    from ..services.template_import import MAX_FILE, ImportProblem
+
+    tmpdir = None
+    if request.headers.get("content-type", "").startswith("multipart/"):
+        form = await request.form()
+        up = form.get("file")
+        if up is None or not getattr(up, "filename", None):
+            raise HTTPException(400, "请选择一个 .pptx 文件")
+        filename, name = up.filename, (form.get("name") or None)
+        force = form.get("force") in ("1", "true")
+        data = await up.read(MAX_FILE + 1)
+        tmpdir = Path(tempfile.mkdtemp())
+        path = tmpdir / "upload.pptx"
+        path.write_bytes(data)
+        conv_id = None
+    else:
+        body = await request.json()
+        db = SessionLocal()
+        try:
+            f = db.get(File, body.get("file_id") or "")
+            if f is None:
+                raise HTTPException(404, "文件不存在")
+            path, filename, conv_id = Path(f.path), f.name, f.conversation_id
+        finally:
+            db.close()
+        name, force = body.get("name"), bool(body.get("force"))
+    q: queue.Queue = queue.Queue()
+
+    def work():
+        db = SessionLocal()
+        try:
+            r = import_pptx(db, path, filename, name, conversation_id=conv_id, force=force,
+                            progress=lambda step, label, state: q.put(sse("progress", {"step": step, "label": label, "state": state})))
+            from ..services.template_gen import sample_slides
+            q.put(sse("done", {**r, "samples": sample_slides(tpl.load_template(r["template"]["id"]))}))
+        except ImportProblem as e:
+            q.put(sse("error", {"message": str(e)}))
+        except Exception as e:  # noqa: BLE001
+            q.put(sse("error", {"message": describe_exception(e).message}))
+        finally:
+            db.close()
+            if tmpdir:
+                shutil.rmtree(tmpdir, ignore_errors=True)
             q.put(None)
 
     threading.Thread(target=work, daemon=True).start()

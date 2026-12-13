@@ -14,6 +14,7 @@ def _dump(d: dict) -> str:
 def create_deck(db: Session, conv: Conversation | None, deck: dict, label: str = "agent 生成") -> Deck:
     deck_id = deck.get("id") or new_id()
     deck["id"] = deck_id
+    renumber(deck)
     d = Deck(id=deck_id, conversation_id=conv.id if conv else None, title=deck.get("title", ""), template_id=deck.get("template_id"))
     db.add(d)
     db.flush()
@@ -39,6 +40,7 @@ def add_version(db: Session, deck_id: str, deck: dict, author: str, label: str) 
     d = db.get(Deck, deck_id)
     seq = (db.scalar(select(func.max(DeckVersion.seq)).where(DeckVersion.deck_id == deck_id)) or 0) + 1
     deck["id"] = deck_id
+    renumber(deck)
     v = DeckVersion(deck_id=deck_id, seq=seq, author=author, label=label, deck_json=_dump(deck))
     db.add(v)
     db.flush()
@@ -81,3 +83,14 @@ def restore(db: Session, deck_id: str, vid: str) -> DeckVersion:
     if v is None or v.deck_id != deck_id:
         raise KeyError(vid)
     return add_version(db, deck_id, json.loads(v.deck_json), "user", f"回退到版本 {v.seq}")
+
+
+def renumber(deck: dict) -> dict:
+    """Page numbers (role = page_number) follow the slide order: 01, 02, ... (after add / delete / move)."""
+    for i, s in enumerate(deck.get("slides") or []):
+        for e in s.get("elements") or []:
+            if e.get("role") == "page_number" and e.get("text"):
+                paras = e["text"]["paragraphs"] or [{"text": ""}]
+                paras[0]["text"] = f"{i + 1:02d}"
+                e["text"]["paragraphs"] = paras[:1]
+    return deck

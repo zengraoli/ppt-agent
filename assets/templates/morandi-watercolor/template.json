@@ -1,4 +1,5 @@
 {
+  "version": 2,
   "id": "morandi-watercolor",
   "name": "莫兰迪水彩",
   "source": "builtin",
@@ -45,6 +46,38 @@
         "h": 0.944
       },
       "is_dark": false
+    }
+  },
+  "components": {
+    "card": {
+      "fill": "#FFF9F0",
+      "stroke": "#E7D6C9",
+      "stroke_width": 1.5,
+      "radius": 16
+    },
+    "band": {
+      "fill": "#8E6A70",
+      "text": "#FFFFFF"
+    },
+    "callout": {
+      "fill": "#F2E2D2",
+      "radius": 12
+    },
+    "accents": [
+      "#8E6A70",
+      "#5E7563",
+      "#86703F"
+    ]
+  },
+  "slots": {
+    "content": {
+      "page_number": {
+        "x": 1094,
+        "y": 48,
+        "w": 70,
+        "h": 52,
+        "align": "right"
+      }
     }
   }
 }

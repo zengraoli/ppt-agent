@@ -40,11 +40,32 @@ def generate_image(ctx: ToolContext, args: dict):
     return {"asset_id": a.id, "width": a.width, "height": a.height, "url": asset_url(a)}
 
 
-@tool("find_news_images", "从同主题的新闻和文章网页里找可用的图片（会自动挑选并写说明）。返回 asset_id 列表，图源会在页面上标注。",
-      obj({"topic": {"type": "string", "description": "搜索主题，越具体越好"}, "count": {"type": "integer", "description": "需要几张（= 适合配图的页数），默认 6，最多 10"}}, ["topic"]),
+def earlier_news_images(ctx: ToolContext) -> int | None:
+    """Pictures found by an earlier find_news_images call since the last outline approval (None = not called yet)."""
+    import json
+    from sqlalchemy import select
+    from ..models import Message
+    msgs = list(ctx.db.scalars(select(Message).where(Message.conversation_id == ctx.conv.id).order_by(Message.seq)))
+    start = max((m.seq for m in msgs if m.kind == "outline_approval"), default=0)
+    for m in msgs:
+        if m.seq > start and m.kind == "tool_result" and m.content.get("name") == "find_news_images":
+            try:
+                return len(json.loads(m.content.get("output") or "{}").get("images") or [])
+            except ValueError:
+                return 0
+    return None
+
+
+@tool("find_news_images", "从同主题的国内新闻和设计类网页里找可用的图片（会自动挑选并写说明，约 1 分钟）。一份 PPT 只调用一次。返回 asset_id 列表，图源会在页面上标注。",
+      obj({"topic": {"type": "string", "description": "搜索主题，中文、简短（例如“坎伯兰公园 景观设计”），不要堆网站名"},
+           "count": {"type": "integer", "description": "需要几张（= 适合配图的页数），默认 6，最多 10"},
+           "foreign": {"type": "boolean", "description": "用户明确要国外来源时才设为 true；默认只用国内网站（快）"}}, ["topic"]),
       lambda a, c: f"从新闻里找图：{a.get('topic', '')}", available=_ready)
 def find_news_images(ctx: ToolContext, args: dict):
-    found = find_news(ctx.db, args["topic"], int(args.get("count") or 6), ctx.cancelled)
+    prev = earlier_news_images(ctx)
+    if prev is not None:  # once per deck: a second round costs minutes and rarely finds better pictures
+        return {"images": [], "note": f"这份 PPT 已经找过一次新闻图片（{prev} 张），不再重复找；图不够的页面用其他版式或不配图"}
+    found = find_news(ctx.db, args["topic"], int(args.get("count") or 6), ctx.cancelled, bool(args.get("foreign")))
     if not found:
         return {"images": [], "note": "没有找到合适的图片，可以换个主题词再试，或改为不配图"}
     return {"images": found}

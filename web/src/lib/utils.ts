@@ -1,5 +1,6 @@
 import { clsx, type ClassValue } from 'clsx'
 import { twMerge } from 'tailwind-merge'
+import type { Deck } from '@/api/types'
 
 export function cn(...inputs: ClassValue[]) { return twMerge(clsx(inputs)) }
 
@@ -38,4 +39,14 @@ export function downloadBlob(blob: Blob, name: string) {
   a.download = name
   a.click()
   setTimeout(() => URL.revokeObjectURL(url), 2000)
+}
+
+/** Page numbers (role = page_number) follow the slide order after add / delete / duplicate / move (same as backend deck_ops.renumber). */
+export function renumber(d: Deck): Deck {
+  d.slides.forEach((s, i) => {
+    for (const e of s.elements) {
+      if (e.role === 'page_number' && e.text) e.text = { ...e.text, paragraphs: [{ ...(e.text.paragraphs[0] ?? {}), text: String(i + 1).padStart(2, '0') }] }
+    }
+  })
+  return d
 }

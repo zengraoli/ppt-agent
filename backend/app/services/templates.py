@@ -7,13 +7,19 @@ from ..config import get_settings
 PLAIN_ID = "plain"
 
 PLAIN = {
-    "id": PLAIN_ID, "name": "纯色简约", "source": "builtin",
+    "version": 2, "id": PLAIN_ID, "name": "纯色简约", "source": "builtin",
     "style_brief": "白底深灰文字，蓝色点缀，干净克制，适合任何场合。",
     "palette": {"bg": "#FFFFFF", "primary": "#2F5BEA", "secondary": "#6B7A99", "accent": "#F2A33A",
                 "text": "#1F2430", "text_muted": "#5B6475"},
     "fonts": {"title": "Noto Sans SC", "body": "Noto Sans SC"},
-    "backgrounds": {k: {"src": None, "color": "#FFFFFF", "is_dark": False,
-                        "safe_area": {"x": 0.08, "y": 0.08, "w": 0.84, "h": 0.84}} for k in ("cover", "section", "content")},
+    "backgrounds": {**{k: {"src": None, "color": "#FFFFFF", "is_dark": False,
+                           "safe_area": {"x": 0.08, "y": 0.08, "w": 0.84, "h": 0.84}} for k in ("cover", "section")},
+                    "content": {"src": None, "color": "#FFFFFF", "is_dark": False, "safe_area": {"x": 0.04, "y": 0.04, "w": 0.92, "h": 0.92}}},
+    # template v2: a 6 px bar left of the content title, page number slot, component colours
+    "decor": {"content": [{"type": "shape", "x": 52, "y": 56, "w": 6, "h": 36, "shape": {"kind": "rect", "fill": "#2F5BEA", "radius": 3}}]},
+    "slots": {"content": {"page_number": {"x": 1138, "y": 48, "w": 70, "h": 52, "align": "right"}}},
+    "components": {"card": {"fill": "#F5F7FC", "stroke": "#DDE3F0", "stroke_width": 1.5, "radius": 14}, "band": {"fill": "#2F5BEA", "text": "#FFFFFF"},
+                   "callout": {"fill": "#EAF0FD", "radius": 12}, "accents": ["#2F5BEA", "#C46A12", "#4A5874"]},
 }
 
 
@@ -62,7 +68,8 @@ def sync_builtin(db) -> None:
 def info(t: dict, row=None) -> dict:
     return {"id": t["id"], "name": t["name"], "source": "builtin" if t["id"] == PLAIN_ID else (row.source if row else t.get("source", "builtin")),
             "style_brief": t.get("style_brief", ""), "palette": t["palette"], "fonts": t["fonts"],
-            "backgrounds": t["backgrounds"], "previews": {k: bg_url(t, k) for k in ("cover", "section", "content")},
+            "backgrounds": t["backgrounds"], "previews": {k: bg_url(t, k) for k in ("cover", "toc", "section", "content", "end") if k in t["backgrounds"]},
+            "version": t.get("version", 1), **{k: t[k] for k in ("decor", "slots", "components", "font_map", "origin_file", "import_report") if t.get(k)},
             "created_at": row.created_at.isoformat() if row and row.created_at else None}
 
 

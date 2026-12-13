@@ -1,3 +1,4 @@
+import logging
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -9,6 +10,17 @@ from .config import ROOT, get_settings
 from .db import init_db
 from .routers import assets, conversations, decks, files, fonts, messages, templates
 from .services.assets import resolve_src
+
+
+def setup_logging() -> None:
+    """INFO logs of our own modules (app.*) to stderr next to uvicorn's, e.g. one line per DeepSeek call."""
+    log = logging.getLogger("app")
+    if not log.handlers:
+        h = logging.StreamHandler()
+        h.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(name)s: %(message)s"))
+        log.addHandler(h)
+        log.setLevel(logging.INFO)
+        log.propagate = False
 
 
 @asynccontextmanager
@@ -27,12 +39,13 @@ async def lifespan(app: FastAPI):
 
 
 def create_app() -> FastAPI:
-    app = FastAPI(title="ppt-agent", version="0.1.0", lifespan=lifespan)
+    setup_logging()
+    app = FastAPI(title="ppt-agent", version="0.2.0", lifespan=lifespan)
 
     @app.get("/api/health")
     def health():
         s = get_settings()
-        return {"status": "ok", "version": "0.1.0", "openai_configured": bool(s.openai_api_key),
+        return {"status": "ok", "version": "0.2.0", "openai_configured": bool(s.openai_api_key),
                 "deepseek_configured": bool(s.deepseek_api_key)}
 
     app.include_router(conversations.router)
@@ -49,6 +62,14 @@ def create_app() -> FastAPI:
         if p is None or not p.is_file():
             raise HTTPException(404)
         return FileResponse(p, headers={"Cache-Control": "public, max-age=86400"})
+
+    @app.get("/icons/{name}.png")
+    def icon_file(name: str, color: str = "000000"):
+        from .services.icons import tinted_icon
+        p = tinted_icon(name, color)
+        if p is None:
+            raise HTTPException(404)
+        return FileResponse(p, media_type="image/png", headers={"Cache-Control": "public, max-age=604800"})
 
     @app.get("/fonts/{name}")
     def font_file(name: str):
@@ -68,7 +89,7 @@ def create_app() -> FastAPI:
             f = (dist / path).resolve()
             if path and f.is_file() and f.is_relative_to(dist.resolve()):
                 return FileResponse(f)
-            if path.startswith(("api/", "assets/", "fonts/")):
+            if path.startswith(("api/", "assets/", "fonts/", "icons/")):
                 raise HTTPException(404)
             return FileResponse(dist / "index.html")
     return app

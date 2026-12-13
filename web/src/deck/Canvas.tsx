@@ -3,6 +3,7 @@ import type { Slide, SlideElement } from '@/api/types'
 import { Button } from '@/components/ui/button'
 import { cn, uid } from '@/lib/utils'
 import { useDeck } from '@/store/deck'
+import { uiZoom } from '@/store/ui'
 import { FloatingToolbar } from './FloatingToolbar'
 import { SLIDE_H, SLIDE_W, SlideView, TextBody, textStyle } from './SlideView'
 
@@ -22,9 +23,22 @@ function applyResize(kind: string, o: Box, dx: number, dy: number): Box {
 }
 
 export function hitTest(slide: Slide, x: number, y: number): SlideElement | null {
-  const els = [...slide.elements].reverse()
+  const els = slide.elements.filter((e) => !e.locked).reverse()
   return els.find((e) => e.type !== 'shape' && x >= e.x && x <= e.x + e.w && y >= e.y && y <= e.y + e.h)
     ?? els.find((e) => x >= e.x && x <= e.x + e.w && y >= e.y && y <= e.y + e.h) ?? null
+}
+
+const ROLE_ZH: Record<string, string> = {
+  title: '标题', subtitle: '副标题', body: '正文', caption: '说明', lead: '导语', takeaway: '结论条', takeaway_box: '结论条', source: '来源',
+  page_number: '页码', item_title: '小标题', item_text: '说明文字', step_title: '步骤标题', step_text: '步骤说明', label: '标签',
+  header: '表头', header_band: '表头', cell: '单元格', stat_value: '数字', number: '编号', card: '卡片', band: '栏标题', arrow: '箭头',
+  icon: '图标', node: '节点', axis: '时间轴', rule: '分隔线', title_box: '标题框',
+}
+
+export function elementName(el: SlideElement): string {
+  if (el.type === 'image') return '图片'
+  if (el.type === 'icon') return '图标'
+  return ROLE_ZH[el.role ?? ''] ?? (el.type === 'shape' ? '形状' : '正文')
 }
 
 export const activeEditor: { commit: (() => void) | null } = { commit: null }
@@ -55,7 +69,7 @@ function TextEditor({ el, onDone }: { el: SlideElement; onDone: (paras: string[]
     return () => { if (activeEditor.commit === finish) activeEditor.commit = null }
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
   return (
-    <div className="slide-text absolute outline-2 outline-offset-2 outline-board" style={{ left: el.x, top: el.y, width: el.w, minHeight: el.h, ...textStyle(el), zIndex: 30 }}
+    <div className="slide-text absolute outline-2 outline-offset-2 outline-select" style={{ left: el.x, top: el.y, width: el.w, minHeight: el.h, ...textStyle(el), zIndex: 30 }}
       onPointerDown={(e) => e.stopPropagation()}>
       <div ref={ref} contentEditable suppressContentEditableWarning className="outline-none" onBlur={finish}
         onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); (e.target as HTMLElement).blur() } }}>
@@ -98,7 +112,7 @@ function AnnotateLayer({ slide, index, scale }: { slide: Slide; index: number; s
               onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); add() } if (e.key === 'Escape') setDraft(null) }}
               className="w-full resize-none text-sm outline-none" />
             <div className="flex items-center">
-              <span className="text-xs text-mist">第 {index + 1} 页{hit ? `，${hit.role === 'title' ? '标题' : hit.type === 'image' ? '图片' : hit.role === 'caption' ? '说明' : '正文'}` : ''}</span>
+              <span className="text-xs text-mist">第 {index + 1} 页{hit ? `，${elementName(hit)}` : ''}</span>
               <Button size="sm" className="ml-auto" onClick={add}>添加</Button>
             </div>
           </div>
@@ -142,7 +156,7 @@ export function Canvas({ zoom, locked }: { zoom: number; locked: boolean }) {
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement
       if (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable || locked || mode !== 'edit') return
-      if ((e.key === 'Delete' || e.key === 'Backspace') && selected && slide) {
+      if ((e.key === 'Delete' || e.key === 'Backspace') && selected && slide && !slide.elements.find((x) => x.id === selected)?.locked) {
         e.preventDefault()
         commit((d) => { const s = d.slides[current]; s.elements = s.elements.filter((x) => x.id !== selected); return d })
         select(null)
@@ -169,7 +183,8 @@ export function Canvas({ zoom, locked }: { zoom: number; locked: boolean }) {
   }
   const onMove = (e: React.PointerEvent) => {
     if (!drag) return
-    const dx = (e.clientX - drag.start.x) / scale, dy = (e.clientY - drag.start.y) / scale
+    const k = scale * uiZoom()
+    const dx = (e.clientX - drag.start.x) / k, dy = (e.clientY - drag.start.y) / k
     const box = drag.kind === 'move' ? { ...drag.orig, x: Math.round(drag.orig.x + dx), y: Math.round(drag.orig.y + dy) } : applyResize(drag.kind, drag.orig, dx, dy)
     setDrag({ ...drag, box })
   }
@@ -190,25 +205,25 @@ export function Canvas({ zoom, locked }: { zoom: number; locked: boolean }) {
             ? <div className="rounded-full border border-line bg-chalk px-3.5 py-1.5 text-[13px] shadow-sm">
                 <span className="mr-1.5 inline-block h-2 w-2 rounded-full bg-laser" />点页面上要改的地方，写一句怎么改。可以连续标多处。
               </div>
-            : editable ? <span className="text-xs text-mist">单击选中元素后，在这里调整字体、字号和颜色；双击文字直接修改</span> : null}
+            : editable ? <span title="单击选中元素后，在这里调整字体、字号和颜色；双击文字直接修改" className="min-w-0 truncate text-xs text-mist">单击选中元素后，在这里调整字体、字号和颜色；双击文字直接修改</span> : null}
       </div>
       <div ref={wrap} className="scrollbar-thin relative flex min-h-0 flex-1 items-start justify-center overflow-auto px-8 pb-20 pt-1"
         onPointerDown={() => { activeEditor.commit?.(); select(null) }}>
-        <div className="relative my-auto shadow-[0_4px_24px_rgba(23,51,45,0.10)]" onPointerMove={onMove} onPointerUp={onUp}>
+        <div className="relative my-auto shadow-[0_4px_24px_rgba(0,0,0,0.5)]" onPointerMove={onMove} onPointerUp={onUp}>
           <SlideView slide={view} width={width} hideElement={editingText}>
-          {mode === 'edit' && view.elements.map((el) => (
-            <div key={el.id} className={cn('absolute', editable && 'cursor-move', editable && el.id !== selected && 'hover:outline hover:outline-1 hover:outline-board/40')}
+          {mode === 'edit' && view.elements.filter((el) => !el.locked).map((el) => (
+            <div key={el.id} className={cn('absolute', editable && 'cursor-move', editable && el.id !== selected && 'hover:outline hover:outline-1 hover:outline-select/60')}
               style={{ left: el.x, top: el.y, width: el.w, height: el.h, zIndex: 10 }}
               onPointerDown={(e) => startDrag(e, el, 'move')}
               onDoubleClick={(e) => { e.stopPropagation(); if (editable && el.type === 'text') { select(el.id); setEditingText(el.id) } }} />
           ))}
           {mode === 'edit' && editable && sel && !editingText && (
-            <div className="pointer-events-none absolute" style={{ left: sel.x, top: sel.y, width: sel.w, height: sel.h, zIndex: 20, outline: `${1.5 / scale}px solid #17332d` }}>
+            <div className="pointer-events-none absolute" style={{ left: sel.x, top: sel.y, width: sel.w, height: sel.h, zIndex: 20, outline: `${1.5 / scale}px solid var(--color-select)` }}>
               {HANDLES.map((h) => {
                 const [fx, fy] = HANDLE_POS[h]
                 const s = 9 / scale
                 return <div key={h} className="pointer-events-auto absolute rounded-[2px] border bg-white" onPointerDown={(e) => startDrag(e, sel, h)}
-                  style={{ left: fx * sel.w - s / 2, top: fy * sel.h - s / 2, width: s, height: s, borderWidth: 1.2 / scale, borderColor: '#17332d', cursor: `${h}-resize` }} />
+                  style={{ left: fx * sel.w - s / 2, top: fy * sel.h - s / 2, width: s, height: s, borderWidth: 1.2 / scale, borderColor: 'var(--color-select)', cursor: `${h}-resize` }} />
               })}
             </div>
           )}

@@ -3,7 +3,7 @@ import json
 
 from ..layout.engine import layout_slide, section_indices, theme_for
 from ..models import Asset, Conversation, DeckVersion, new_id
-from ..schemas.content import SLIDE_CONTENT_SCHEMA, validate
+from ..schemas.content import SLIDE_CONTENT_SCHEMA, too_little, validate
 from ..services import deck_ops
 from ..services.assets import asset_url
 from ..services.fonts import families, manifest
@@ -37,6 +37,7 @@ def template_of(deck: dict) -> dict:
 
 def commit(ctx: ToolContext, deck: dict, label: str, changed: list[str]) -> None:
     """One agent version per turn: the first change creates it, later changes in the same turn update it."""
+    deck_ops.renumber(deck)
     tv = getattr(ctx, "turn_version", None)
     v = ctx.db.get(DeckVersion, tv) if tv else None
     if v is not None and v.deck_id == deck["id"]:
@@ -59,7 +60,7 @@ def relayout(ctx: ToolContext, deck: dict, content: dict, slide_id: str, index: 
         contents.append(content)
     sec = section_indices(contents)[min(index, len(contents) - 1)]
     t = template_of(deck)
-    return layout_slide(content, t, deck["theme"], images_for(ctx, [content]), sec, slide_id)
+    return layout_slide(content, t, deck["theme"], images_for(ctx, [content]), sec, slide_id, page_index=index + 1)
 
 
 def find(deck: dict, slide_id: str) -> int:
@@ -76,6 +77,20 @@ def overflow_note(slides: list[tuple[int, dict]]) -> str | None:
     return "以下页面文字放不下：" + "、".join(bad) + "。请用 update_slide 缩短这些页的文字（减少条数或每条字数）后重新提交。"
 
 
+def thin_note(slides: list[tuple[int, dict]]) -> str | None:
+    """Content pages with too little text; each page is reminded at most once (flag kept on the slide)."""
+    bad = []
+    for i, s in slides:
+        n = too_little(s.get("content") or {})
+        if n is not None and not s.get("thin_noted"):
+            s["thin_noted"] = True
+            bad.append(f"第 {i + 1} 页（slide_id={s['id']}，{n} 字）")
+    if not bad:
+        return None
+    return ("以下页面内容太少：" + "、".join(bad) + "。用 update_slide 补充具体的事实、数字或例子（标题之外至少 90 字），"
+            "或者改用 statement 版式。")
+
+
 def _outline_ready(ctx: ToolContext) -> bool:
     return bool(ctx.conv.outline_json)
 
@@ -89,7 +104,7 @@ def write_slides(ctx: ToolContext, args: dict):
         return {"error": "slides 是空的"}
     assets = known_asset_ids(ctx, contents)
     problems = [{"page": i + 1, "problems": p} for i, c in enumerate(contents) if (p := validate(c, assets))]
-    if problems:
+    if problems:  # hard problems only; overflow and "too little" are reported after saving
         return {"error": "有页面不符合要求，整份没有保存。请修改后重新调用 write_slides。", "problems": problems}
     conv: Conversation = ctx.conv
     outline = Conversation.loads(conv.outline_json) or {}
@@ -108,10 +123,11 @@ def write_slides(ctx: ToolContext, args: dict):
     for i, c in enumerate(contents):
         if ctx.cancelled():
             return {"error": "用户已停止"}
-        s = layout_slide(c, t, theme, images, sec[i])
+        s = layout_slide(c, t, theme, images, sec[i], page_index=i + 1)
         slides.append(s)
         ctx.emit("slide_ready", {"deck_id": deck_id, "index": i, "slide": s, **({"deck": {"id": deck_id, **meta}} if i == 0 else {})})
     deck = {"id": deck_id, **meta, "slides": slides}
+    thin = thin_note(list(enumerate(slides)))
     if conv.deck_id:
         commit(ctx, deck, f"重新生成 {len(slides)} 页", [s["id"] for s in slides])
     else:
@@ -126,6 +142,8 @@ def write_slides(ctx: ToolContext, args: dict):
     note = overflow_note(list(enumerate(slides)))
     if note:
         out["overflow"] = note
+    if thin:
+        out["too_little"] = thin
     return out
 
 
@@ -179,11 +197,16 @@ def update_slide(ctx: ToolContext, args: dict):
     if errs:
         return {"error": "内容不符合要求：" + "；".join(errs)}
     s = relayout(ctx, d, content, args["slide_id"], i)
+    if d["slides"][i].get("thin_noted"):
+        s["thin_noted"] = True
     d["slides"][i] = s
+    thin = thin_note([(i, s)])
     commit(ctx, d, f"修改第 {i + 1} 页", [s["id"]])
     out = {"ok": True, "index": i + 1, "slide_id": s["id"]}
     if s.get("overflow"):
         out["overflow"] = overflow_note([(i, s)])
+    if thin:
+        out["too_little"] = thin
     return out
 
 
@@ -324,7 +347,7 @@ def set_deck_style(ctx: ToolContext, args: dict):
     contents = [s.get("content") or {} for s in d["slides"]]
     images = images_for(ctx, contents)
     sec = section_indices(contents)
-    d["slides"] = [layout_slide(c, t, theme, images, sec[i], d["slides"][i]["id"]) for i, c in enumerate(contents)]
+    d["slides"] = [layout_slide(c, t, theme, images, sec[i], d["slides"][i]["id"], page_index=i + 1) for i, c in enumerate(contents)]
     d["template_id"], d["theme"] = tid, theme
     ctx.conv.template_id = tid
     commit(ctx, d, "调整整体风格", [s["id"] for s in d["slides"]])

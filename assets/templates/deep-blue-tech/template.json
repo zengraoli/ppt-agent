@@ -1,4 +1,5 @@
 {
+  "version": 2,
   "id": "deep-blue-tech",
   "source": "builtin",
   "name": "深蓝科技",
@@ -45,6 +46,38 @@
         "h": 0.944
       },
       "is_dark": true
+    }
+  },
+  "components": {
+    "card": {
+      "fill": "#0E2A7A",
+      "stroke": "#2A57B8",
+      "stroke_width": 1.5,
+      "radius": 14
+    },
+    "band": {
+      "fill": "#2CE4F2",
+      "text": "#04122E"
+    },
+    "callout": {
+      "fill": "#0D2C80",
+      "radius": 12
+    },
+    "accents": [
+      "#2CE4F2",
+      "#7FB2FF",
+      "#FFD46B"
+    ]
+  },
+  "slots": {
+    "content": {
+      "page_number": {
+        "x": 1138,
+        "y": 48,
+        "w": 70,
+        "h": 52,
+        "align": "right"
+      }
     }
   }
 }

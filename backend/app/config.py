@@ -15,6 +15,7 @@ class Settings(BaseSettings):
     openai_image_model_fast: str = "gpt-image-2.6-flare"
     openai_proxy_url: str = ""
     openai_reasoning_effort: str = "low"
+    openai_reasoning_effort_plan: str = "medium"  # intake / clarify / outline / generating
     image_quality: str = "medium"
     image_quality_fast: str = "low"
     deepseek_api_key: str = ""

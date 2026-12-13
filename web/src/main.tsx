@@ -8,6 +8,7 @@ import Home from './pages/Home'
 import ConversationPage from './pages/Conversation'
 import Templates from './pages/Templates'
 import TemplateNew from './pages/TemplateNew'
+import TemplateImport from './pages/TemplateImport'
 import Present from './pages/Present'
 
 createRoot(document.getElementById('root')!).render(
@@ -21,6 +22,7 @@ createRoot(document.getElementById('root')!).render(
           <Route path="/c/:id" element={<ConversationPage />} />
           <Route path="/templates" element={<Templates />} />
           <Route path="/templates/new" element={<TemplateNew />} />
+          <Route path="/templates/import" element={<TemplateImport />} />
         </Route>
       </Routes>
     </BrowserRouter>

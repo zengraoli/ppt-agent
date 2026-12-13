@@ -11,6 +11,6 @@ export default defineConfig({
   build: { assetsDir: 'static', chunkSizeWarningLimit: 2000 },
   server: {
     port: 5173,
-    proxy: { '/api': backend, '/assets': backend, '/fonts': backend },
+    proxy: { '/api': backend, '/assets': backend, '/fonts': backend, '/icons': backend },
   },
 })

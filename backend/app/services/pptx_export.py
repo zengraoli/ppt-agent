@@ -55,11 +55,16 @@ def _set_background(slide, image_path: Path | None, color: str | None) -> None:
     csld.insert(0, bg)
 
 
+def shape_name(el: dict, default: str) -> str:
+    """Locked template decor is named decor:<id>; other elements role:<id> (or type:<id>)."""
+    return f"decor:{el['id']}" if el.get("locked") else f"{el.get('role') or default}:{el['id']}"
+
+
 def _add_text(slide, el: dict) -> None:
     t = el["text"]
     size = t["size"]
     box = slide.shapes.add_textbox(px(el["x"]), px(el["y"]), px(el["w"]), px(el["h"]))
-    box.name = f"{el.get('role') or 'text'}:{el['id']}"
+    box.name = shape_name(el, "text")
     tf = box.text_frame
     tf.word_wrap = True
     tf.auto_size = MSO_AUTO_SIZE.NONE
@@ -108,7 +113,13 @@ def _add_image(slide, el: dict, path: Path) -> None:
         elif img_ratio < box_ratio:
             c = (1 - img_ratio / box_ratio) / 2
             pic.crop_top = pic.crop_bottom = c
-    pic.name = f"image:{el['id']}"
+    pic.name = shape_name(el, "image") if el.get("locked") else f"image:{el['id']}"
+
+
+def _add_icon(slide, el: dict, path: Path) -> None:
+    """Icons are tinted PNGs (same pixels as the browser), inserted as pictures."""
+    pic = slide.shapes.add_picture(str(path), px(el["x"]), px(el["y"]), px(el["w"]), px(el["h"]))
+    pic.name = shape_name(el, "icon")
 
 
 def _add_shape(slide, el: dict) -> None:
@@ -117,6 +128,7 @@ def _add_shape(slide, el: dict) -> None:
     if kind == "line":
         shp = slide.shapes.add_connector(MSO_CONNECTOR.STRAIGHT, px(el["x"]), px(el["y"]),
                                          px(el["x"] + el["w"]), px(el["y"] + el["h"]))
+        shp.shadow.inherit = False
     else:
         radius = s.get("radius") or 0
         auto = MSO_SHAPE.OVAL if kind == "ellipse" else (MSO_SHAPE.ROUNDED_RECTANGLE if radius else MSO_SHAPE.RECTANGLE)
@@ -139,7 +151,10 @@ def _add_shape(slide, el: dict) -> None:
         shp.line.width = Pt((s.get("stroke_width") or 1) * 0.75)
     elif kind != "line":
         shp.line.fill.background()
-    shp.name = f"shape:{el['id']}"
+    if kind == "line" and s.get("arrow") == "end":
+        ln = shp.line._get_or_add_ln()
+        etree.SubElement(ln, qn("a:tailEnd"), type="triangle", w="med", len="med")
+    shp.name = shape_name(el, "shape")
 
 
 def deck_fonts(deck: dict) -> tuple[dict[str, set], str]:
@@ -179,6 +194,11 @@ def export_deck(deck: dict, out: Path, resolve_src: Callable[[str], Path | None]
                     _add_image(slide, el, path)
             elif el["type"] == "shape":
                 _add_shape(slide, el)
+            elif el["type"] == "icon":
+                from .icons import icon_url
+                path = resolve_src(icon_url(el["icon"]["name"], el["icon"]["color"]))
+                if path and path.exists():
+                    _add_icon(slide, el, path)
         if s.get("notes"):
             slide.notes_slide.notes_text_frame.text = s["notes"]
     prs.core_properties.title = deck.get("title", "")

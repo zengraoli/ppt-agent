@@ -82,6 +82,22 @@ PLACEHOLDER = {
     "big_image": {"title": "标题", "caption": "图片说明"},
     "statement": {"statement": "一句话结论"},
     "end": {"title": "谢谢"},
+    "flow": {"title": "标题", "steps": [{"title": "第一步", "text": "说明文字"}, {"title": "第二步", "text": "说明文字"},
+                                       {"title": "第三步", "text": "说明文字"}]},
+    "timeline": {"title": "标题", "steps": [{"label": "阶段一", "title": "事件", "text": "说明文字"},
+                                           {"label": "阶段二", "title": "事件", "text": "说明文字"},
+                                           {"label": "阶段三", "title": "事件", "text": "说明文字"}]},
+    "table": {"title": "标题", "table": {"columns": ["项目", "列一", "列二"], "rows": [["第一行", "内容", "内容"], ["第二行", "内容", "内容"]]}},
+    "compare": {"title": "标题", "columns": [{"title": "左栏", "items": [{"title": "小标题", "text": "说明"}] * 2},
+                                            {"title": "右栏", "items": [{"title": "小标题", "text": "说明"}] * 2}]},
+    "phases": {"title": "标题", "steps": [{"label": "阶段一", "title": "名称", "points": ["要点", "要点"]},
+                                         {"label": "阶段二", "title": "名称", "points": ["要点", "要点"]},
+                                         {"label": "阶段三", "title": "名称", "points": ["要点", "要点"]}]},
+    "icon_cards": {"title": "标题", "items": [{"title": "小标题", "text": "说明文字", "icon": "lightbulb"},
+                                             {"title": "小标题", "text": "说明文字", "icon": "target"},
+                                             {"title": "小标题", "text": "说明文字", "icon": "rocket"}]},
+    "stats": {"title": "标题", "stats": [{"value": "100", "label": "指标", "text": "一句解释"},
+                                        {"value": "50%", "label": "指标", "text": "一句解释"}, {"value": "3", "label": "指标", "text": "一句解释"}]},
 }
 
 

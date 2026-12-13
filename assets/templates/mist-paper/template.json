@@ -1,4 +1,5 @@
 {
+  "version": 2,
   "id": "mist-paper",
   "name": "雾彩纸境",
   "source": "builtin",
@@ -45,6 +46,38 @@
         "h": 0.944
       },
       "is_dark": false
+    }
+  },
+  "components": {
+    "card": {
+      "fill": "#FFFCF7",
+      "stroke": "#E8DCCB",
+      "stroke_width": 1.5,
+      "radius": 16
+    },
+    "band": {
+      "fill": "#87603F",
+      "text": "#FFFFFF"
+    },
+    "callout": {
+      "fill": "#F3E7D7",
+      "radius": 12
+    },
+    "accents": [
+      "#9C7350",
+      "#5F8571",
+      "#B4685A"
+    ]
+  },
+  "slots": {
+    "content": {
+      "page_number": {
+        "x": 1104,
+        "y": 48,
+        "w": 70,
+        "h": 52,
+        "align": "right"
+      }
     }
   }
 }

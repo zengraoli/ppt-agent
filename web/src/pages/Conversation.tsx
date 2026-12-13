@@ -10,6 +10,10 @@ import { DeckPanel } from '@/deck/DeckPanel'
 import { usePanel } from '@/deck/panel'
 import { useChat, useConversations } from '@/store/chat'
 import { useDeck } from '@/store/deck'
+import { uiZoom } from '@/store/ui'
+
+const CHAT_MIN = 320
+const PANEL_MIN = 420
 
 export default function ConversationPage() {
   const { id } = useParams<{ id: string }>()
@@ -21,6 +25,15 @@ export default function ConversationPage() {
   const panelOpen = usePanel((s) => s.open)
   const [chatWidth, setChatWidth] = useState(400)
   const scroller = useRef<HTMLDivElement>(null)
+  const root = useRef<HTMLDivElement>(null)
+  const [rootW, setRootW] = useState(0)
+  useEffect(() => {
+    const el = root.current
+    if (!el) return
+    const ro = new ResizeObserver(() => setRootW(el.clientWidth))
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
   const sentInitial = useRef(false)
 
   useEffect(() => {
@@ -53,17 +66,19 @@ export default function ConversationPage() {
   }
 
   const startDrag = (e: React.MouseEvent) => {
-    const x0 = e.clientX, w0 = chatWidth
-    const move = (ev: MouseEvent) => setChatWidth(Math.max(320, Math.min(720, w0 + ev.clientX - x0)))
+    const x0 = e.clientX, w0 = chatW, z = uiZoom()
+    const move = (ev: MouseEvent) => setChatWidth(Math.max(CHAT_MIN, Math.min(720, w0 + (ev.clientX - x0) / z)))
     const up = () => { window.removeEventListener('mousemove', move); window.removeEventListener('mouseup', up) }
     window.addEventListener('mousemove', move)
     window.addEventListener('mouseup', up)
   }
 
   const split = hasDeck && panelOpen
+  // chat >= 320, PPT panel keeps >= 420 while there is room; below that the PPT panel keeps shrinking (never a horizontal scrollbar)
+  const chatW = rootW ? Math.max(CHAT_MIN, Math.min(chatWidth, rootW - 4 - PANEL_MIN)) : chatWidth
   return (
-    <div className="flex h-full">
-      <section className="flex min-w-0 flex-col bg-screen" style={split ? { width: chatWidth, flex: 'none' } : { flex: 1 }}>
+    <div ref={root} className="flex h-full overflow-hidden">
+      <section className="flex min-w-0 flex-col bg-screen" style={split ? { width: chatW, flex: 'none' } : { flex: 1 }}>
         <header className="flex h-[52px] shrink-0 items-center gap-2 border-b border-line bg-chalk px-5">
           <h1 className="min-w-0 flex-1 truncate font-serif text-base font-semibold">{conv?.title ?? ''}</h1>
           {hasDeck && (

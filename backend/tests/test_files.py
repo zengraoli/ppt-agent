@@ -52,10 +52,11 @@ def test_unsupported(client, tmp_path, name):
         assert "另存为新格式" in r.json()["detail"]
 
 
-def test_scanned_pdf_fails_readably(client, tmp_path, no_model):
+def test_pdf_without_text_layer_is_viewable(client, tmp_path, no_model):
+    """Scans / picture-only design PDFs: no text, but ready, so the agent can look at the pages (read_file as=pages)."""
     from PIL import Image
     cid = client.post("/api/conversations", json={}).json()["id"]
     p = tmp_path / "scan.pdf"
     Image.new("RGB", (300, 300), "white").save(p, "PDF")
     f = client.get(f"/api/files/{upload(client, cid, p).json()['id']}").json()
-    assert f["status"] == "failed" and "扫描件" in f["error"]
+    assert f["status"] == "ready" and "没有文字层" in f["summary"] and "as=pages" in f["summary"]

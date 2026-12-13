@@ -55,7 +55,7 @@ export default function Home() {
       <div className="mx-auto w-[760px] max-w-[calc(100%-48px)] pb-16 pt-[84px]">
         <h1 className="font-serif text-[36px] font-semibold leading-[48px]">今天要讲什么？</h1>
         <p className="mt-2.5 text-sm text-graphite">写下主题，或者把大纲、资料、参考图拖进来。</p>
-        <div className="mt-6 flex min-h-[428px] flex-col rounded-sm bg-chalk px-12 pb-5 pt-11 shadow-[0_10px_40px_rgba(23,51,45,0.08)]">
+        <div className="mt-6 flex min-h-[428px] flex-col rounded-sm bg-chalk px-12 pb-5 pt-11 shadow-[0_10px_40px_rgba(0,0,0,0.5)]">
           <textarea value={text} onChange={(e) => setText(e.target.value)} autoFocus
             onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) start() }}
             placeholder={'例如：根据大纲和代码，做一份《浮游花园》生成艺术课程汇报\n12 页左右，清新一点的风格，课堂汇报用。'}
@@ -93,7 +93,7 @@ export default function Home() {
         <div className="mt-4 grid grid-cols-4 gap-5">
           {templates.slice(0, 4).map((t) => (
             <button key={t.id} onClick={() => setTemplateId(t.id)} className="text-left cursor-pointer">
-              <TemplateThumb t={t} width={174} className={templateId === t.id ? 'ring-2 ring-board' : ''} />
+              <TemplateThumb t={t} width={174} className={templateId === t.id ? 'ring-2 ring-primary' : ''} />
               <div className="mt-2 text-[13px]">{t.name}</div>
             </button>
           ))}

@@ -8,7 +8,7 @@ export function TemplateThumb({ t, width = 176, label, className }: { t: Templat
   const sa = cover?.safe_area ?? { x: 0.1, y: 0.1, w: 0.8, h: 0.8 }
   const dark = cover?.is_dark
   return (
-    <div className={cn('relative overflow-hidden rounded-md border border-line bg-white', className)}
+    <div data-template-thumb className={cn('relative overflow-hidden rounded-md border border-line bg-white', className)}
       style={{ width, height: h, backgroundColor: t.palette.bg, backgroundImage: t.previews.cover ? `url("${t.previews.cover}")` : undefined, backgroundSize: '100% 100%' }}>
       <div className="absolute flex items-center justify-center text-center" style={{
         left: sa.x * width, top: sa.y * h, width: sa.w * width, height: sa.h * h,

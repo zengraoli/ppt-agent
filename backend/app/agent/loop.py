@@ -20,6 +20,7 @@ from .prompts import SYSTEM
 log = logging.getLogger(__name__)
 MAX_STEPS = 24
 FILE_WAIT_S = 120
+PLAN_STAGES = ("intake", "clarify", "outline", "generating")
 
 
 @dataclass
@@ -65,6 +66,8 @@ def _save_user(db, conv: Conversation, body: dict) -> tuple[int, list[dict]]:
         conv.template_id = outline.get("template_id") or conv.template_id
         conv.image_mode = outline.get("image_mode") or conv.image_mode
         conv.stage = "generating"
+        if outline.get("title") and _auto_title(db, conv):
+            conv.title = outline["title"].strip()[:40]
         first = m.seq
     elif body.get("annotations"):
         m = add_message(db, conv.id, "user", "annotations", {"items": body["annotations"], "text": body.get("text") or ""})
@@ -81,6 +84,7 @@ def _save_user(db, conv: Conversation, body: dict) -> tuple[int, list[dict]]:
         first = m.seq
         if conv.title == "新对话" and body.get("text"):
             conv.title = body["text"].strip().splitlines()[0][:24]
+        db.commit()  # _wait_files() expires the session; unsaved changes (the title) would be lost
         _wait_files(db, [f["id"] for f in files])
         for f in files:
             rec = db.get(File, f["id"])
@@ -92,6 +96,22 @@ def _save_user(db, conv: Conversation, body: dict) -> tuple[int, list[dict]]:
                     images.append({"seq": m.seq, "url": image_url(_shrink(p.read_bytes()), "image/jpeg")})
     db.commit()
     return first, images
+
+
+def _auto_title(db, conv: Conversation) -> bool:
+    """True while the title is still the automatic one (never renamed by the user)."""
+    if conv.title == "新对话":
+        return True
+    from sqlalchemy import select
+    from ..models import Message
+    m = db.scalar(select(Message).where(Message.conversation_id == conv.id, Message.role == "user", Message.kind == "text").order_by(Message.seq))
+    text = ((Message.loads(m.content_json) or {}).get("text") or "").strip() if m else ""
+    return bool(text) and conv.title == text.splitlines()[0][:24]
+
+
+def reasoning_effort(conv: Conversation) -> str:
+    s = get_settings()
+    return s.openai_reasoning_effort_plan if conv.stage in PLAN_STAGES else s.openai_reasoning_effort
 
 
 def _shrink(data: bytes, side: int = 1024) -> bytes:
@@ -154,6 +174,7 @@ def _run_turn(conv_id: str, body: dict) -> Iterator[str]:
         client, settings = get_client(), get_settings()
         extra: list[dict] = []  # items produced during this turn (with reasoning, for the next step)
         stop = False
+        usage = {"input_tokens": 0, "output_tokens": 0, "reasoning_tokens": 0, "requests": 0, "effort": reasoning_effort(conv)}
         for step in range(MAX_STEPS):
             if run.cancel.is_set():
                 break
@@ -164,7 +185,7 @@ def _run_turn(conv_id: str, body: dict) -> Iterator[str]:
             stream = client.responses.create(
                 model=text_model(), instructions=SYSTEM, input=inp, tools=tools_mod.specs(ctx), store=False,
                 stream=True, include=["reasoning.encrypted_content"],
-                reasoning={"effort": settings.openai_reasoning_effort}, parallel_tool_calls=True)
+                reasoning={"effort": reasoning_effort(conv)}, parallel_tool_calls=True)
             resp, text_parts = None, []
             for ev in stream:
                 if run.cancel.is_set():
@@ -183,6 +204,7 @@ def _run_turn(conv_id: str, body: dict) -> Iterator[str]:
             if resp is None:
                 break
             conv.last_input_tokens = resp.usage.input_tokens if resp.usage else 0
+            _add_usage(usage, resp.usage)
             text = "".join(text_parts).strip()
             if text:
                 add_message(db, conv.id, "assistant", "text", {"text": text})
@@ -203,7 +225,8 @@ def _run_turn(conv_id: str, body: dict) -> Iterator[str]:
             add_message(db, conv.id, "assistant", "text", {"text": "（已停止）"})
         from .compact import maybe_compact
         maybe_compact(db, conv)
-        yield sse("done", {"stage": conv.stage})
+        log.info("turn usage %s", usage)
+        yield sse("done", {"stage": conv.stage, "usage": usage})
     except Exception as e:  # noqa: BLE001
         log.exception("agent run failed")
         err = describe_exception(e)
@@ -216,6 +239,16 @@ def _run_turn(conv_id: str, body: dict) -> Iterator[str]:
         if RUNS.get(conv_id) is run:
             RUNS.pop(conv_id, None)
         db.close()
+
+
+def _add_usage(total: dict, u) -> None:
+    if not u:
+        return
+    total["requests"] += 1
+    total["input_tokens"] += getattr(u, "input_tokens", 0) or 0
+    total["output_tokens"] += getattr(u, "output_tokens", 0) or 0
+    det = getattr(u, "output_tokens_details", None)
+    total["reasoning_tokens"] += (getattr(det, "reasoning_tokens", 0) or 0) if det else 0
 
 
 def _merge_turn_items(inp: list[dict], extra: list[dict]) -> list[dict]:
@@ -248,6 +281,8 @@ def _run_tool(ctx, call, events: queue.Queue, extra: list[dict]) -> Iterator[str
     result: dict = {}
 
     def work():
+        from ..services.deepseek import CALL_CONTEXT
+        CALL_CONTEXT.set({"conversation_id": ctx.conv.id, "tool": call.name})  # tags search / fetch usage records
         try:
             if t is None:
                 result["out"] = {"error": f"未知工具 {call.name}"}
@@ -269,9 +304,11 @@ def _run_tool(ctx, call, events: queue.Queue, extra: list[dict]) -> Iterator[str
         except queue.Empty:
             pass
     out = result.get("out")
+    attach = out.pop("_attach", None) if isinstance(out, dict) else None  # images / PDF pages for the model to look at
     ok = not result.get("failed") and not (isinstance(out, dict) and out.get("error"))
     output = tools_mod.to_output(out)
-    add_message(ctx.db, ctx.conv.id, "tool", "tool_result", {"call_id": call.call_id, "name": call.name, "output": output})
+    add_message(ctx.db, ctx.conv.id, "tool", "tool_result", {"call_id": call.call_id, "name": call.name, "output": output,
+                                                             **({"attach": attach} if attach else {})})
     if not (t and t.terminal):
         add_message(ctx.db, ctx.conv.id, "assistant", "tool_step", {"name": call.name, "label": label, "ok": ok})
     yield sse("tool_end", {"name": call.name, "label": label, "ok": ok})

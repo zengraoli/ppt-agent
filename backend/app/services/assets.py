@@ -49,6 +49,11 @@ def resolve_src(src: str) -> Path | None:
     from .templates import template_dir
     if not src:
         return None
+    if src.startswith("/icons/"):
+        from urllib.parse import parse_qs, urlsplit
+        from .icons import tinted_icon
+        u = urlsplit(src)
+        return tinted_icon(u.path[len("/icons/"):].removesuffix(".png"), (parse_qs(u.query).get("color") or ["000000"])[0])
     src = src.split("?")[0]
     if src.startswith("/assets/templates/"):
         parts = src[len("/assets/templates/"):].split("/", 1)

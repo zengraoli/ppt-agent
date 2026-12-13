@@ -148,3 +148,202 @@
 | R6 e2e 导出步骤误点缩略图 | 通过 | `e2e/ui_flow.py --steps export` 重跑 | 选择器限定为顶栏的"导出"按钮和导出弹层内的按钮（精确匹配 PPTX / PDF / 图片），PPTX / PDF / 图片三次下载都成功，PDF 10 页、图片 10 张 |
 | R7 新闻配图挑图规则 | 通过 | `pytest tests/test_news_images.py`（新闻站点 → 普通站点 → 文库类站点的排序）；实测 C919 新闻模式，查看选中的图 | 挑图提示词明确排除带大字/字幕、水印/台标/网站 logo、PPT 或文档截图、图表海报的图；百度文库、道客巴巴、豆丁、原创力、360doc、PPT 模板站等降到最后。实测 4 张入选，都是现场照片，没有 PPT 页面或带大字的图（规则更严，这次入选 4 张，上一轮 6 张） |
 | R8 提示词禁止占位符和不存在的示意图 | 通过 | `pytest tests/test_agent.py::test_prompt_forbids_placeholders_and_phantom_figures`；实测生成的 10 页里搜索"□、XXX、待补、此处插入、如下图、示意图、图表"等 | 0 处命中（上一轮同主题第 3 页出现过"□□□"） |
+
+---
+
+# v0.2 进度
+
+需求见 `docs/todolist-v0.2.md`，技术方案见 `docs/todolist-task-v0.2.md`。状态只有 **通过** / **不通过** / **没验证**。截图和统计在 `e2e/out/v02/`（本机，不进仓库）；v0.2 新写的浏览器脚本 `e2e/v02_steps.py`、`e2e/outline_live.py` 也只在本机。
+
+## 图像模型调用记录（v0.2）
+
+上限 10 次，只用 low / medium。合计 **4 次**（`data/image_calls.jsonl` 第 14–17 行），全部是 `gpt-image-2.6-flare` low。
+
+| 阶段 | 次数 | 用途 | 累计 |
+|---|---|---|---|
+| Phase 1 | 0 | — | 0 |
+| Phase 2 | 0 | 样例页的配图用程序画的占位图；真实生成都选"不配图" | 0 |
+| Phase 3 | 0 | 模板导入不调用图像模型 | 0 |
+| Phase 4 C2 | 4 | `e2e/ui_flow.py --mode ai` 回归（二十四节气，8 页），flare low，4 次都成功 | 4 |
+
+## Phase 1 界面和大纲
+
+| 任务 | 状态 | 验证方法 | 关键数字 |
+|---|---|---|---|
+| U1 全黑主题 | 通过 | `index.css` 的 `@theme` 换成 3.1 的取值并加 `primary` / `on-primary` / `select`；`AppShell.tsx` 之外的 `*-board` 全部换成 `primary`；选框、手柄、悬停描边用 `--color-select`；`color-scheme: dark`；侧栏右侧 1 px 分隔线。`e2e/v02_steps.py theme` 截首页、提问卡、大纲卡、编辑、标注、导出弹层、版本历史、模板库、模板工坊 9 张图（`u1_*.png`，总览 `u1_sheet.png`），并对页面上每个可见文字节点（幻灯片和模板封面除外）按最近的不透明背景算 WCAG 对比度 | `rg -n "17332d\|24483f\|rgba\(23, ?51, ?45" web/src` 无结果；9 个页面最低对比度 3.46:1，唯一低于 4.5 的是侧栏底部的版本说明（提示文字，标准 3:1），其余正文全部 ≥ 4.5:1；`npx tsc -b`、`npm run build` 通过。开关按钮的圆钮在打开时改成黑色（白底白钮看不见）；标注模式按钮从红色改成主按钮样式（红色只留给图钉、logo 和删除） |
+| U2 侧边栏 | 通过 | `store/sidebar.ts`（zustand `persist`，键 `ppt-agent.sidebar`）；`e2e/v02_steps.py sidebar`（已从 `e2e/ui_steps.py` 导入，可用 `--steps sidebar`） | 对话页显示完整侧栏，默认 240；拖到 400 → 401，拖到 700 → 480（上限），拖到 100 → 200（下限）；拖到 360 后刷新仍是 361；双击复位 240；收起后刷新仍是图标条，展开恢复；历史 36 项都有 `title`。窗口 1280 宽：侧栏 240 时对话区 400、PPT 面板 636；侧栏 480 时对话区 376、PPT 面板 420，两种都没有横向滚动条，画布右边缘在窗口内 |
+| U3 对话标题 | 通过 | `pytest tests/test_agent.py::test_title_follows_outline_unless_renamed` | 自动标题（首句前 24 字）在确认大纲后变成大纲标题（截 40 字）；手动改过名的不变 |
+| O1 大纲数据和提示词 | 通过 | 单测 `test_outline_schema_new_fields_and_cleanup`、`test_prompt_research_and_outline_rules`；真实调用 `e2e/outline_live.py "做一份10页左右的ppt，主题为：如果rsa被ai攻破以后有什么影响"` 跑了 3 次（medium 两次、low 一次） | 单测：新字段被接受，非法 `layout` 被删掉，14 条来源去重后留 8 条。实测（medium，`o3_medium.json`）：查看模板库 → 搜索 3 次（NIST FIPS 203/204/205、RFC 8446、RSA 分解记录）→ 读 csrc.nist.gov 1 篇 → 规划大纲；`sources` 3 条；7 个内容页每页 3–4 条要点；没有问句或空标题；10 页里内容版式 7 种（compare、icon_cards、flow、image_text、table、cards、phases），相邻页没有重复；听众、目标、主线都有 |
+| O2 大纲卡片 | 通过 | `e2e/v02_steps.py outline_card`：打开上一步的大纲，改听众、改一条要点、加一条要点、把版式改成"时间线"，选"不配图"后点确认，立刻读 `/api/conversations/{id}` 的 `outline`，再点停止；再打开 v0.1 的旧对话 | 卡片上听众 / 目标 / 主线、22 条要点、10 个版式标签、3 条可在新标签页打开的来源都显示；后端收到的大纲带着 4 处修改，目标、主线、来源保留；旧对话的旧大纲 10 页照常显示；无控制台错误。截图 `o2_*.png` |
+| O3 推理强度 | 通过 | 单测 `test_reasoning_effort_by_stage`；`done` 事件新增本轮 `usage`（输入 / 输出 / 推理 token、请求数、强度）；同一主题分别在 8000（medium）和临时起的 8001（`OPENAI_REASONING_EFFORT_PLAN=low`）上出大纲 | 单测：intake / clarify / outline / generating 用 medium，ready 用 low。出大纲：low 19.6 s、输入 14332 / 输出 1128 token；medium 23.9 s、输入 19479 / 输出 1452 token（另一次 medium 22.0 s），慢约 20%。网关返回的 `reasoning_tokens` 始终是 0，推理 token 拿不到。生成 10 页的用时在 Phase 2 的 L7 里测（Phase 1 还没有新版式） |
+
+### Phase 1 对 todolist-task-v0.2.md 的核对
+
+- 3.2【待验证】`Canvas` 容器变窄时的表现：`Canvas` 本来就按容器宽度算"适应"尺寸（`zoom=1` 即适应宽度），不需要改。PPT 面板 420 时画布按 240 宽显示，没有横向滚动条。文档已按实测补充。
+
+## Phase 2 版式和密度
+
+| 任务 | 状态 | 验证方法 | 关键数字 |
+|---|---|---|---|
+| L1 元素模型 | 通过 | 类型（`web/src/api/types.ts`）加 `icon`、`locked`、`shape.arrow`；schema 加新字段。后端：`deck_ops.renumber()` 在 `commit`（每次修改工具）、`create_deck`、`add_version` 里调用，`pytest tests/test_layout.py::test_renumber_after_edits`、`tests/test_agent.py::test_write_slides_soft_rules_and_too_little`（move_slide 后页码）。前端：`lib/utils.ts` 的 `renumber` 在缩略图的增、删、复制、拖动后调用；`e2e/v02_steps.py locked_and_renumber`：往样例 deck 插一个铺满全页的 `locked` 外框 | 点在只有外框的位置：没有选中任何元素；拖动、按 Delete 后外框还在、位置不变；点标题能穿过外框选中标题。复制、删除、拖动缩略图后每页页码都等于页序，自动保存后后端里的页码也对 |
+| L2 页面骨架 | 通过 | `layouts/base.py` 的 `page_frame`：标题（模板有插槽时按插槽）、导语、页码、底部的来源和结论条，返回正文区域；bullets、cards、image_text 改用它。`pytest tests/test_layout.py::test_page_frame_combinations`：5 种版式 × lead / takeaway / source 的 8 种组合 | 40 个组合都不溢出、不出界、文字互不重叠，正文元素都在结论条和来源上方；有哪几样就出现哪几样 |
+| L3 七种新版式 | 通过 | `layouts/` 下新增 flow、timeline、table、compare、phases、icon_cards、stats，登记在 `engine.LAYOUT_MODULES`；共用 `fit_columns`（各栏同一套字号，一起缩小）。`pytest tests/test_layout.py::test_layout_fits`：16 种版式 × 最少 / 最多内容（最多 = 6.2 表的数量和字数上限）× 4 套内置模板；`scripts/seed_sample_deck.py` 改成按 `app/layout/samples.py` 生成 16 种版式的样例 deck，四套内置模板各一份，`e2e/deck_shots.py` 截图（`e2e/out/v02/l3/*_sheet.png`） | 128 个用例全部不溢出、元素都在 1280×720 内、文字 / 图片 / 图标互不重叠、卡片类版式的文字都在卡片里；内容页字号：标题 36–40 px（27–30 pt），正文 16–21 px（12–15.75 pt），来源和页码 13–15 px。四份样例浏览器里 DOM 溢出 0、控制台无错误。字号表和文档有出入的地方已改文档（见下） |
+| L4 校验 | 通过 | `content.py` 的 `validate()` 只返回硬性问题，字数上限超出 20% 以内交给排版；新增 `too_little()`；`write_slides` 只有硬性问题才整份退回，"内容太少"保存后在返回值里列出，每页只提醒一次（slide 上记 `thin_noted`）。`pytest tests/test_layout.py::test_validate_hard_and_soft`、`::test_too_little`、`tests/test_agent.py::test_write_slides_soft_rules_and_too_little` | 标题 33 字（上限 28 的 118%）通过、34 字退回；版式名不对、数量越界、compare 不是 2 栏、表格某行格数和表头不一致都退回；只有 3 个标题的 flow 页被保存并列为"内容太少"，之后 update_slide 不再提醒 |
+| L5 图标 | 通过 | `scripts/build_icons.py`（`lucide-static@1.83.0` 开发依赖，按 `--before=2026-11-29` 安装，ISC）用 Playwright 把 73 个图标渲染成 256×256 白色透明 PNG，连同 `LICENSE`、`icons.json`（中文关键词）放进 `assets/icons/`；`services/icons.py` 的 `tinted_icon` 按颜色换色并缓存到 `data/cache/icons/`；`GET /icons/{name}.png?color=`；导出用同一个文件。`pytest tests/test_icons.py`、`test_layout.py::test_unknown_icon_is_dropped` | 73 个图标、577 KB；网页和 PPTX 用的是同一张换色 PNG；不认识的图标名排版时丢掉（icon_cards 用带序号的圆代替），接口返回 404，不报错 |
+| L6 渲染和导出 | 通过 | `SlideView` 支持 icon、箭头（SVG 三角形）、`data-locked`；`pptx_export.py`：icon 按图片插入，箭头 `a:tailEnd type="triangle"`，`locked` 元素命名 `decor:<id>`。`pytest tests/test_export.py::test_export_16_layouts`；`experiments/03-layout/v3.py` 用引擎生成的 16 版式 deck 跑 3 组（雾彩纸境最多、深蓝科技最多、莫兰迪水彩最少）；`e2e/x2_x3_export.py`（改成逐个文本框改字）用 WPS 打开雾彩纸境样例；`e2e/ui_flow.py --steps export` 导出 PDF 和图片 | 所有 XML 部件严格解析通过；每页的文本框和 deck 一一对应，表格 16 个单元格是 16 个文本框（不是原生表格），图标是图片，箭头数和 `tailEnd` 数一致。V3：163 / 163 / 70 个文本元素，最大偏差 4 px（要求 ≤ 6），溢出 0、重叠 0。WPS：16/16 页文字、背景、备注一致，150/150 个文本框都能改字并另存；与浏览器截图的平均像素差 1.98（嵌入字体）/ 2.79。PDF 16 页、图片 16 张，箭头和图标都在 |
+| L7 提示词 | 通过 | 重写"写页面内容的规则"（16 种版式各自适合的内容、150–300 字、结论式标题、lead / takeaway / source 的用法和"来源不编造"、图标列表、新的字数上限）。真实生成：`e2e/outline_live.py "做一份10页左右的ppt，主题为：如果rsa被ai攻破以后有什么影响" --generate none`（模型选了内置的深蓝科技），`e2e/deck_stats.py` 统计 | 10 页，内容页 7 页，平均 240.4 字（要求 ≥ 200），内容版式 7 种（compare、icon_cards、flow、bullets、table、cards、phases，要求 ≥ 5），相邻页不重复，溢出 0，正文 14.2–15.8 pt，标题 30 pt，每页有备注；6 页标了来源（SOCRadar、RFC 8446、NIST 后量子迁移项目），都能在大纲 sources / 搜索结果里找到，没有编造。截图 `e2e/out/v02/l7/` |
+
+### O3 补充：生成 10 页的用时（同一主题、同一流程，"不配图"）
+
+| 推理强度 | 出大纲 | 输出 token | 生成 10 页 | 输入 / 输出 token | 内容页平均字数 | 内容版式 |
+|---|---|---|---|---|---|---|
+| low（8001 端口临时实例） | 18.8 s | 1168 | 31.0 s | 22209 / 2558 | 204.0 | 6 |
+| medium（默认） | 24.9 s | 1614 | 34.3 s | 25515 / 2877 | 240.4 | 7 |
+
+medium 下生成 10 页远低于 5 分钟的停止线。
+
+### Phase 2 对 todolist-task-v0.2.md 的修改
+
+1. 6.6 字号：内容页标题下限 28 → 36 px（第 11 节要求标题 26–30 pt）；要点上限 24 → 21 px、表格单元格下限 15 → 16 px（第 11 节要求正文 12–16 pt）；小标题上限 26 → 24 px。
+2. 6.5 table：去掉首列 × 0.8（10 字的首列会折成 3 行）。
+3. 6.8【待验证】html-to-image 和 SVG marker：直接用三角形多边形画箭头，PDF / 图片导出正常。
+4. 7.2【待验证】`resolve_src` 和模板子目录：本来就支持。
+5. 纯色简约模板的内容页安全区从 8% 改成 4%（页边距由 118 px 变成 72 px），和其他模板的正文宽度一致。
+
+## Phase 3 模板
+
+| 任务 | 状态 | 验证方法 | 关键数字 |
+|---|---|---|---|
+| T1 模板 v2 和引擎 | 通过 | `engine.py`：toc / end 背景（没有时分别退回 content / cover）、`decor` 作为 `locked` 元素先画、`slots.content`（标题框含 hug、页码、正文区域）、`components` 覆盖推导色；`templates.info()` 返回 `version`、`decor`、`slots`、`components` 等，前端 `TemplateInfo` 同步；`template_gen` 新模板写 `version: 2`，样例页 3 张 → 6 张。`pytest tests/test_templates.py::test_template_v2_engine`、`::test_template_v1_unchanged`，以及原有全部测试 | v1 模板（无 `version`）行为不变、原有测试全过；v2：部件 2 个且都 `locked`、`role=decor`、排在最前，图片 `src` 指向模板子目录且能取到；短标题的框贴着文字（240 ≤ 宽 < 900），长标题框变成插槽宽度并加高、不溢出；页码在插槽位置且是两位数；卡片、色带、结论条、强调色用模板给的值（对比度不足 3:1 的第 3 个强调色被自动加深） |
+| T2 内置模板补齐 | 通过 | 四套内置模板加 `components`、`slots.content.page_number`，纯色简约加标题左侧 6 px 竖条部件；`pytest tests/test_layout.py::test_component_contrast`；`scripts/seed_sample_deck.py --all --layouts cover,toc,section,flow,icon_cards,table` + `e2e/deck_shots.py`，四套各 6 张（`e2e/out/v02/t2/t2_all.png`）目视检查 | 色带文字 ≥ 4.5:1（雾彩纸境色带由 #9C7350 加深到 #87603F，4.2 → 5.6）、卡片正文和次要文字 ≥ 4.5:1、结论条文字 ≥ 4.5:1、强调色对背景和卡片都 ≥ 3:1；深蓝科技：强调色 10.4 / 7.5 / 9.8:1，色带 11.9:1，卡片正文 12.9:1。没有新增背景图，没有调用图像模型 |
+| T3 提取 | 通过 | `services/template_import.py` 的 `check()`、`extract()`（python-pptx + lxml）；`pytest tests/test_template_import.py::test_check_rejects`、`::test_extract`，夹具由 python-pptx 现场生成（图片背景的封面和章节页、目录、3 张内容页：外框、圆角标题框、占位标题和 Lorem 文字、透明植物图、示例照片、坐标系缩放 2 倍并平移的组合） | `.ppt` 提示另存为 `.pptx`；坏文件、超过 50 MB、解压超过 300 MB、超过 60 页都被拒绝。背景图片 / 纯色识别正确，两张章节页共用同一张背景；外框 (12,12,1256,696)、标题框 (46,…,460) 坐标正确；组合内子形状换算到页面坐标正确（(600,300,100,50) 和 (700,350)）；`recurring`、`placeholder_text`、`photo`、`edge_art` 标签都对；字号从 pt 换算成画布像素。对 `kimi/` 模板只读运行：外框 x=12 y=12 w=1260 h=695、标题框 x=46 y=37 w=461 h=84，与文档 2.3 一致 |
+| T4 识别和组装 | 通过 | 新文件 `services/template_build.py`（缩略图、识别、组装、`import_pptx`）和 `services/pptx_render.py`（COM 渲染 / Pillow 结构预览）。离线：`pytest tests/test_template_import.py::test_rules_and_build`（COM 关掉、模型关掉，走规则）。真实调用：`import_pptx` 导入 `kimi/绿色小清新通用PPT模板.pptx`（本机 WPS COM + 模型识别），再用它排 16 种版式的样例 | 离线：封面 1、目录 2、章节 3、内容 4、结束页借用 3；`template.json` 有封面背景图、外框部件、透明装饰图（PNG 保留透明）、标题插槽（框、颜色）、正文区域在外框和标题框以内；微软雅黑 / Calibri → 思源黑体；正文对背景 ≥ 4.5:1；导入的模板排 9 种内容版式都不溢出。真实导入（第 2 次，14.0 s）：封面第 1 页、目录第 2 页、章节页第 7 页、内容页第 8 页、结束页借用第 15 页（章节页），全部识别对；保留外框、标题框和左下角竹子植物图，丢掉 3 处占位文字和 2 张示例照片；配色 #49600B / #8E9B03 / #B5C18A 橄榄绿系；字体映射 4 项。第 1 次导入模型选了第 17 页（右侧芭蕉叶占页面 44.5%，正文区只剩一半），加了"装饰图单张不超过页面 12%"的规则（提示词和组装两处）后重做，截图 `e2e/out/v02/t4/` |
+| T5 接口、工具、界面 | 通过 | `POST /api/templates/import`（multipart 或 `{file_id}`，SSE）；agent 工具 `import_template`；`files.py` 把 40% 以上文本框是占位文字的 PPTX 标成 `template_ref`，`context.py` 给文档也输出用途；提示词第 7 步分两种情况；前端模板库加"导入 PPTX"按钮和"导入的"筛选，新页面 `/templates/import`。`pytest tests/test_template_import.py::test_import_endpoint_and_cancel`、`::test_template_pptx_is_template_ref_and_agent_imports_it`；`e2e/v02_steps.py template_import`（选 `kimi/` 里的文件）；用导入的模板真实生成一份（`e2e/outline_live.py --template`）；对话里上传同一个文件并发送验收提示词（API） | 接口：4 个进度事件顺序正确，`done` 带模板、6 张样例和报告；`.ppt` 返回错误。浏览器：导入用时 15.5 s，5 类页面都显示"来自第 N 页 / 借用第 7 页"，内容页缩略图上有蓝色虚线正文框，字体替换说明、6 张样例都在；点"取消"后模板从库里消失；再导入、改名"绿色小清新"、保存后出现在"导入的"里，目录在 `data/templates/` 下而不在 `assets/`。用导入的模板生成 8 页：内容页平均 210.8 字、6 种内容版式、溢出 0。对话：文件被判为 `template_ref`（"这是一个 PPT 模板文件，共 18 页"），agent 先调用 `import_template`（读取 / 识别 / 提取 / 预览，约 10 s），再搜索 3 次、读 2 篇网页后出大纲，大纲的 `template_id` 就是刚导入的模板 |
+
+### Phase 3 对 todolist-task-v0.2.md 的修改
+
+1. 8.1 第 4 步：内容页优先选"贴边装饰图小（单张不超过页面 12%）"的页面；组装时超过 12% 的装饰图不保留并在报告里说明（实测：右侧大芭蕉叶会让正文区只剩一半宽）。
+2. 8.1：第 3–5 步放在 `services/template_build.py`，第 1–2 步在 `services/template_import.py`（单文件过长），渲染在 `services/pptx_render.py`。
+3. 8.1 第 5 步：用图标字体（FontAwesome 等）写的私用区字符和 `+mn-ea` 这类主题字体占位名不进 `font_map`。
+4. 6.x：`big_image` 也改用 `page_frame`，导入模板的标题插槽和正文区域对它生效（不然大图压在装饰图上）。
+5. 报告 `report` 增加 `thumbs`（5 类页面缩略图）、`slide_count`、`seconds`、`by`（model / rules），界面用它显示。
+
+## Phase 4 收尾
+
+| 任务 | 状态 | 验证方法 | 关键数字 |
+|---|---|---|---|
+| C1 对照 Kimi | 通过（PowerPoint 没验证，见下） | 1. 模板库导入 `kimi/绿色小清新通用PPT模板.pptx`（T5 的浏览器步骤）。2. `e2e/c1_kimi.py`：首页新建对话、上传同一个文件、输入验收提示词、大纲卡选"不配图"、确认并生成、从顶栏导出 PPTX。3. `e2e/compare_kimi.py` 用同一套规则统计两份 PPTX 并用 WPS 各渲染一张总览（`e2e/out/v02/c1/ours_sheet.jpg`、`kimi_sheet.jpg`、`compare.json`）；`e2e/deck_stats.py` 按元素角色统计；`e2e/deck_shots.py` 查浏览器 DOM 溢出；`e2e/x2_x3_export.py` 在 WPS 里打开并逐个改字 | 见下表 |
+| C2 回归 | 通过 | `python -m pytest -q`；`python -m pytest -m live -q tests/test_live.py`；`e2e/ui_flow.py` 三种配图方式各一遍（不配图那遍带 edit、edit_more、annotate、versions、export、present）；v0.1 的旧对话（高铁，`79f439fb2f4d4a1d`）用 `--steps edit,export`；`scripts/relayout_deck.py 836b50e258ef4b68 --copy` | 后端 230 个离线测试通过，5 个 live 测试通过（新增"带搜索的大纲"和"模板导入的识别"）。不配图（高铁，10 页，生成 51.6 s）：改字、样式、拖动、换图、删除 / 撤销 / 重做、增删页、备注、两处标注（其余 8 页不变）、版本回退、导出 PPTX / PDF 10 页 / 图片 10 张、放映都通过。AI 配图（二十四节气 8 页，54.1 s，4 张图）和新闻配图（C919 10 页，217.4 s，4 张新闻图，溢出 0）生成并导出正常。旧对话：能打开、改字、改样式、换图、导出；拖动第一次跑返回位移 0，单独复现和重跑都是 (128, 85)，判断是脚本时序偶发，记在这里。重排旧 RSA deck：10 页，溢出 0，带新的页码和字号 |
+| C3 文档 | 通过 | README（新功能、配置项、使用步骤、目录、已知限制）、AGENTS.md（主题变量、侧栏、版式和字号、页码、模板 v2、PPTX 导入、图标、箭头、本机 e2e 脚本）、本节；AGENTS.md 和 README 指向 `docs/` 下的 v0.2 文档；版本号改成 0.2.0 | — |
+
+### C1 结果（达标线见 todolist-task-v0.2.md 第 11 节）
+
+对话 `026bbedf508f4508`，deck `5fc3977d15cb4a14`，对话里导入的模板 `7665d4d3bf034aa4`。出大纲 36.4 s（含导入模板约 10 s、搜索 4 次），生成 10 页 38.3 s。
+
+| 项 | 标准 | 我们 | Kimi | 结果 |
+|---|---|---|---|---|
+| 内容页平均字数 | ≥ 200 | 236.7（同一脚本，含标题）/ 218.1（按元素，去掉标题和页码） | 286.6 | 达标 |
+| 内容版式种类 | ≥ 5 | 6 种：compare、icon_cards、table、cards、flow、phases（相邻页不重复） | 7 | 达标 |
+| 来源 | ≥ 2 页且能在搜索记录里找到 | 2 页：RFC 8446（TLS 1.3）、NIST CSRC FIPS 203 / 204 / 205，都能在搜索 / 读取的网页结果里找到 | 3 页 | 达标 |
+| 字号 | 正文 12–16 pt，标题 26–30 pt | 正文 13.5–15 pt，标题 30 pt（来源和页码 11.25 pt，与 Kimi 的来源 11 pt 同类） | 正文 13–15 pt，标题 28–30 pt | 达标 |
+| 溢出 | 没有 overflow，渲染图上没有压线出框 | overflow 0 页；浏览器 DOM 溢出 0；WPS 渲染图逐页看过，没有文字压线或出框 | — | 达标 |
+| 模板还原 | 内容页有外框、标题框、植物图；封面用模板封面背景；橄榄绿配色 | 7 个内容页都有外框（decor）、居中的圆角标题框和盆栽植物图；封面、目录用模板的封面背景图，结束页借用章节页背景；主色 #49600B 系 | 外框、标题框、植物图 | 达标 |
+| 可编辑 | WPS 能打开、每段文字能改；表格每格是文本框 | WPS 打开 10/10 页，107/107 个文本框逐个改字成功并另存；表格页 12 个 `cell:` 文本框，没有原生表格 | 1 个原生表格 | 达标（PowerPoint 没验证） |
+| 备注 | 每页都有 | 10/10 | 0/10 | 达标 |
+
+说明：
+- 这一次对话里模型选的内容页和 T4 那次不同（那次是第 8 页的竹子，这次是第 9 页的小盆栽、居中标题框），两次都符合"外框 + 标题框 + 植物图"。
+- PowerPoint 里打开和改字本机验证不了（只有 WPS 的兼容 COM），**没验证**，留给用户在装了 PowerPoint 的电脑上确认 `e2e/out/v02/c1/ours.pptx`。
+
+## v0.2 完成标准对照
+
+| 标准 | 结果 |
+|---|---|
+| 第 11 节达标线全部满足 | 是（见 C1 表；PowerPoint 一项没验证） |
+| 后端测试全部通过 | 是：`python -m pytest -q` 230 个通过；`-m live` 5 个通过 |
+| 图像模型调用 ≤ 10 次 | 是：4 次 |
+| 前端 `npx tsc -b`、`npm run build` | 通过 |
+| PROGRESS.md v0.2 一节如实填完 | 是 |
+
+## v0.2 评审修改（第 1 轮）
+
+截图在 `e2e/out/v02/fix/`（本机）。这一轮没有调用图像模型（累计仍是 4 次）。
+
+| 项 | 状态 | 验证方法 | 关键数字 |
+|---|---|---|---|
+| F1 装饰图挤窄正文 | 通过 | 组装：贴边装饰图按原比例缩到高度 ≤ 页面的 25%（180 px），钉到离它中心最近的角上（离边最多 24 px）；正文区域 = 外框以内、标题框以下，不再为装饰图让出一整列，装饰图的实际位置记在 `slots.content.avoid`。排版：先按整页宽度排，有元素碰到角上的装饰图才重排，依次试：正文结束在装饰图上方（整页宽）→ 只把底部的结论条 / 来源缩到装饰图旁边（正文仍整页宽、整页高）→ 最后才让出装饰图那一侧。`pytest tests/test_template_import.py::test_corner_art_and_full_width_body`；浏览器重新导入 `kimi/` 模板并在对话里生成一份（截图 `fix1_full_width.png`、`c1fix_*_sheet.png`） | 夹具：植物图 190 → 180 px 高，钉在右下角；正文 x=40、w=1200（整个外框宽）。9 种内容版式加上结论条和来源：都不溢出、都不碰装饰图，内容右边缘都到 1215 px 以上（正文右边缘 1240）；短内容的卡片从 40 排到 1240。真实导入（模型这次选了第 17 页的芭蕉叶，原来占页面 44.5%）：缩到 180 px 高放在右下角，生成的 7 个内容页正文都是整页宽、没有压到植物 |
+| F2 重复导入 | 通过 | 按文件内容的 SHA-256 去重：`template.json` 记 `origin_sha256` 和 `import_version`（组装方式变了就加 1，旧版本的导入不复用）；同一个文件再导入直接返回原来的模板，不渲染、不调用模型，报告带 `reused`；界面显示"这个文件之前导入过"，按钮变成"返回"（不会删掉原模板），"重新识别"会强制重新导入（`force`）。`pytest tests/test_template_import.py::test_same_file_is_imported_once`；浏览器：导入后再上传同一个文件；对话里上传同一个文件 | 测试：换文件名的同一份文件复用同一个 id，模型没被调用，库里只有 1 个；接口也返回 `reused`；`force` 生成新模板；把 `import_version` 改成 1 后不再复用。浏览器：第二次上传 1.0 s 完成，显示复用提示，导入的模板数 5 → 5（截图 `fix2_reimport_reused.png`）。对话：agent 调用 `import_template` 后用的就是模板库里那份（`9729d1e0cb8340bf`），没有生成新模板 |
+| F3 带附件对话的标题 | 通过 | 原因：`_save_user` 先 `add_message`（已提交），再在内存里改 `conv.title`，随后 `_wait_files()` 的 `db.expire_all()` 把这个没提交的修改丢掉了。改成改完标题先 `db.commit()` 再等文件。先写测试 `tests/test_agent.py::test_title_set_when_message_has_attachments`（修之前失败，标题是"新对话"），修后通过；浏览器 `e2e/c1_kimi.py` 在第一轮结束、确认大纲之前读标题 | 确认大纲前：标题"用我给的ppt模板做一份10页左右的ppt，主题"，侧栏也是这个（截图 `fix3_title_before_approval.png`）；确认后变成大纲标题"如果 AI 攻破 RSA，世界会怎样？" |
+| F4 导语和结论条不要每页都加 | 通过 | 提示词：lead 和 takeaway 各自最多用在一半的内容页（10 页左右各 2–3 页），同一页一般不同时写。`tests/test_agent.py::test_prompt_limits_lead_and_takeaway`；同一个验收提示词真实生成一份 | 7 个内容页：导语 2 页、结论条 1 页、同时有的 0 页；内容页平均 217.1 字、7 种内容版式、溢出 0、正文 14.2–15.8 pt、来源 4 页 |
+| F5 深蓝模板第三个强调色 | 通过 | `components.accents[2]` 由 #F4C15D 调亮到 #FFD46B；`test_component_contrast` | 对背景 9.8 → 11.5:1，对卡片 7.7 → 9.1:1（截图 `fix_blue_before_after.png`，上为修改前）。说明：Phase 2 截图里那个偏暗的灰蓝色来自模板 v1 的 `secondary`，Phase 3 补 `components` 后第三个强调色已经是黄色，这次再调亮一档 |
+
+回归：`python -m pytest -q` 234 个通过；`-m live` 5 个通过；`npx tsc -b`、`npm run build` 通过。
+
+### 对 todolist-task-v0.2.md 的修改
+
+1. 8.1 第 4–5 步：去掉"装饰图单张不超过页面 12%"的限制，改为组装时把贴边装饰图缩到高度 ≤ 25% 放到角上，正文区域不为它让出一整列，用 `slots.content.avoid` 让排版只避开那一角。
+2. 8.1 / 8.2：同一个文件按内容哈希去重，`force` 可以强制重新导入。
+
+## v0.2 评审修改（第 2 轮）
+
+截图在 `e2e/out/v02/fix2/`（本机）。没有调用图像模型（累计 4 次）。
+
+| 项 | 状态 | 验证方法 | 关键数字 |
+|---|---|---|---|
+| G1 结论条和来源留在页面底部 | 通过 | 排版退让顺序改成：① 结论条和来源留在原位，只把靠装饰图那一端缩到装饰图旁边，正文整页宽、整页高；② 正文本身还碰到装饰图时，只让正文结束在装饰图上方，结论条和来源仍在底部；③ 最后才让出装饰图那一侧。`pytest tests/test_template_import.py::test_corner_art_and_full_width_body`；用重新导入的模板排样例页并截图（`fix1_bar_beside_art.png`） | 9 种内容版式加结论条和来源：来源的底边都在正文区域底边，结论条在装饰图上沿以下、右端到 1240、左端在装饰图右侧，内容左右都铺满，没有溢出也没碰装饰图。验收生成的 4 个带来源的页面：来源 x=38、w=1063，结束在 1101，盆栽从 1113 开始，底部没有空出一块 |
+| G2 角上装饰图选完整的小图，不压外框 | 通过 | 组装时从整份模板里挑透明图：先看是不是"完整的剪影"（图片四条边都是透明的，排除被图片边缘截断的枝叶），再选宽高比在 0.55–1.8 之间、模型选过的、面积最小的那张；按图片本身的比例缩到高度 ≤ 180 px（页面的 25%），放在外框线以内（离线条 8 px）。没有完整剪影时才退回模型选的图，并在报告里说明。没用上的图片只丢弃，不再并进内容页背景（修了一个随之发现的问题：上一版有 Office 时会把原来的竹子画进内容页背景图）。导入版本号 2 → 3。测试夹具加了一张四边透明的小植物图；`test_corner_art_and_full_width_body` 检查选中的是它、比例不变、在外框线以内、只保留这一张。浏览器重新导入 `kimi/` 模板（`fix2_import_whole_plant.png`），再跑一遍验收提示词 | 重新导入 16.0 s：内容页第 9 页；角上装饰图是第 9 页的整株小盆栽（原图 658×803，四边透明），放成 147×180，在右下角外框线以内（右边缘 1260，外框线 1270）；原来的大植物图标成"换成了能完整放下的小装饰图"，内容页背景是纯白（没有图片）。同一个文件再导入 1.2 s 复用。验收 PPT（对话 `231dba4b219a4136`，模板 `406b971b96034b10`，对话里上传的文件复用了这份导入）：见下 |
+
+### 重新生成的验收 PPT
+
+出大纲 31.7 s，生成 33.4 s。
+
+| 项 | 标准 | 结果 |
+|---|---|---|
+| 内容页平均字数 | ≥ 200 | 232.9（按元素，去掉标题和页码）；同一脚本含标题 250.9（Kimi 286.6） |
+| 内容版式 | ≥ 5 | 6 种：bullets、cards、compare、icon_cards、table、phases，相邻页不重复 |
+| 来源 | ≥ 2 页，能在搜索记录里找到 | 4 页（RFC 8446 / RFC 9325、NIST），都能找到 |
+| 字号 | 正文 12–16 pt，标题 26–30 pt | 正文 14.2–15.8 pt，标题 30 pt |
+| 溢出 | 0 | 0（浏览器 DOM 和 WPS 渲染图都看过） |
+| 模板还原 | 外框、标题框、植物图、封面背景、橄榄绿 | 7 个内容页都有外框、标题框和角上的整株盆栽；封面用模板封面背景 |
+| 可编辑 | WPS 打开、每段字能改 | 10/10 页，91/91 个文本框改字成功并另存（PowerPoint 没验证） |
+| 备注 | 每页都有 | 10/10 |
+| 导语 / 结论条 | 不每页都加 | 7 个内容页里导语 1 页、结论条 0 页 |
+
+说明：中间跑过一次同样的流程，内容页平均只有 182.1 字（导语和结论条少了以后正文没补上）。提示词改成"内容页每页 200–300 字，不加导语和结论条的页面把省下的字数写进正文"后重跑，得到上表的 232.9。
+
+回归：`python -m pytest -q` 234 个通过。
+
+### 对 todolist-task-v0.2.md 的修改
+
+1. 8.1 第 5 步：角上装饰图优先选四边透明的完整小图（可以来自任意一页），放在外框线以内；退让顺序改成"结论条和来源只缩短一端 → 正文结束在装饰图上方 → 让出一侧"。导入版本号 3。
+2. 6.9：内容页字数目标改成 200–300 字。
+
+## v0.2 之后：DeepSeek 调用记录
+
+| 项 | 状态 | 验证方法 | 关键数字 |
+|---|---|---|---|
+| 搜索 / 抓取记录 | 通过 | `services/deepseek.py` 每次调用写一行 JSON 到 `data/search_calls.jsonl`（时间、endpoint、对话 id、工具、搜索词 / 网址、请求条数、返回条数或正文字数、是否成功、HTTP 状态、耗时、`x-ds-trace-id`），连接失败和非 200 也记；对话 id 和工具名由 `loop._run_tool` 在工具线程里通过 `contextvars` 传入（新闻配图的搜索在同一线程里，也会带上）；后端日志每次一行（`app.*` 的 INFO 日志之前没有输出，`main.setup_logging()` 补上）。`scripts/search_usage.py` 按对话 / 天 / 工具汇总。`pytest tests/test_search_log.py`（DeepSeek 用 httpx MockTransport 模拟，经 agent 循环调用）；重启后端后真实问一次 | 4 个新测试通过（成功的搜索和抓取、402 失败、agent 之外的调用、汇总）；全部 238 个离线测试通过。实测：一次 `web_search` 记成 `conversation_id=a20b7dbccf684088, tool=web_search, results=5, 1.04 s` 并带 trace id，后端日志有对应一行，汇总脚本显示 search 1、billable 1 |
+| 测试不写真实数据目录 | 通过 | 发现 `test_errors.py::test_deepseek_errors` 没用临时目录，往真实的 `data/search_calls.jsonl` 写了一行（query="x"，402）；`conftest.py` 加 autouse fixture，所有测试都用临时 `DATA_DIR`，并删掉了那一行 | 跑完全部测试，真实文件行数不变 |
+
+说明：`billable` 按"成功的调用"计（search 和 fetch 都算 1 次）。DeepSeek 具体怎么计费没有核对，需要按实际规则换算时，原始的 search / fetch / failed 次数都在。开发时为了看返回字段，另外手动调了 1 次搜索和 1 次抓取，那时还没有记录。
+
+## v0.2 之后：PDF 当模板、图片资料读取失败
+
+问题：① 上传 docx + PDF 并说"ppt 的模板是 pdf 的"，`create_template` 只收图片，PDF 被拒（"没有这张参考图"），agent 只能回头问要截图；② 上传 6 张资料截图，agent 对每张调用 `read_file`，图片没有文字层，6 次都失败（这一轮靠随消息附上的图出了大纲，但后面生成正文时就看不到图了）。
+
+先实测了接口（`e2e/probe_file_inputs.py`，本机）：消息里直接附 PDF（`input_file`）、工具结果里返回图片、工具结果里返回 PDF，三种都能用；21 页、3 MB 的 Spēs PDF 一次约 23.4 万输入 token。和用户商定：由 agent 按用途自己决定看什么、看几页；PDF 当模板时加 `pypdfium2`（5.15.2，2026-11-09 发布，Apache-2.0 / BSD-3-Clause）把选中的页渲染成参考图。
+
+| 项 | 状态 | 验证方法 | 关键数字 |
+|---|---|---|---|
+| read_file 看图片 / PDF 页面 | 通过 | 图片返回图片本身；PDF 默认读文字，`as=pages` 加 `pages`（如 1-3,7，不填为整份）返回原样页面（pypdf 切页），一次最多 100 页、30 MB；工具结果只存引用（`attach`），本轮展开成 `input_image` / `input_file`，之后的轮次换成"之前看过 PDF 第 2–3 页，需要时重新读"。没有文字层的 PDF 不再上传失败，标成可以按页面看。`pytest tests/test_file_views.py`、`tests/test_files.py::test_pdf_without_text_layer_is_viewable` | 4 个新测试通过；全部 242 个离线测试通过 |
+| create_template 接受 PDF | 通过 | 参考是 PDF 时按 `pages`（最多 4 页，第一页是主要参考）用 pypdfium2 渲染成 1600 px 宽的 PNG：第一页给图像模型当参考，其余页一起给模型提炼风格。提示词第 7、8 步说明 PDF 可能是资料也可能是模板、怎么看页面 | 测试：第 1 页渲染正确、第 3 页作为补充；txt 当参考被拒 |
+| 用户的两个例子重跑 | 通过 | `e2e/rerun_user_cases.py`（同样的文件和提示词，经 HTTP 接口），再在浏览器里截图（`e2e/out/v02/fix3/`） | 例 1：读 docx（1 万字）→ 用 `as=pages` 看 PDF 第 1–4 页 → `create_template`（PDF 第 1–4 页）→ 出大纲，没有失败步骤；生成的"途正｜墨绿极简商务"封面是墨绿底加立体柔弧，跟 PDF 封面一致，没有带 logo 和文字（`case1_pdf_cover_vs_template.png`）。例 2：6 次读图都成功 → agent 自己生成了"数学闯关·校园手账"模板 → 出 15 页大纲，没有失败步骤。两次各调用图像模型 3 次（`data/image_calls.jsonl` 现在 24 行） |
+
+## v0.2 之后：新闻找图提速、编辑保存提示
+
+| 项 | 状态 | 验证方法 | 关键数字 |
+|---|---|---|---|
+| 新闻找图提速 | 通过 | 默认只用国内网站（`.cn` 和名单内的域名，新增设计类站点如谷德、木藕、ArchDaily 中文站），`foreign=true` 才放开；搜索词由工具改写成 2–3 个简短中文词（不用 agent 写的长英文串）；8 个网页并发下载、单次超时 5 s、整次调用 60 s 上限，到时用已有候选挑；同一份 PPT（上次确认大纲之后）只找一次，第二次直接返回说明；挑图允许设计类主题的总平面、剖面、效果图；大纲卡选"从相关新闻里找图"时显示"约 1 分钟"。`pytest tests/test_news_images.py`（5 个）；用对话 `69eee110609f484e` 里 agent 写的原话题实测 | 实测 46.9 s、3 张（都来自木藕设计网，俯瞰、戏水广场、云桥）；原来同一话题第 1 次 2 分 48 秒，第 2 次 6 分钟以上还没结束。实测中发现并修了一个回归：改写时误删了 `PICK_SCHEMA`，已补回并加了测试 |
+| 编辑保存提示 | 通过 | 顶栏显示"修改会自动保存 / 有修改，2 秒后自动保存 / 保存中… / 已自动保存 HH:MM"；保存失败显示红字原因和"重试"按钮（之前失败被吞掉，只显示"有未保存的修改"）；有未保存的修改时离开页面浏览器会提示。浏览器实测（拦截保存请求返回 500 模拟失败） | 改字号后显示"有修改，2 秒后自动保存"，3 秒后"已自动保存 16:40"；模拟失败显示"保存失败：数据库写入失败 重试"，点重试后恢复"已自动保存"。截图 `e2e/out/v02/fix4/` |
+
+全部 246 个离线测试通过；`npx tsc -b`、`npm run build` 通过。

@@ -29,14 +29,44 @@ export function textStyle(el: SlideElement): React.CSSProperties {
   }
 }
 
+export function iconSrc(name: string, color: string) {
+  return `/icons/${encodeURIComponent(name)}.png?color=${color.replace('#', '').toUpperCase()}`
+}
+
+/** Straight line; arrow: 'end' draws a filled triangle whose tip is the end point (PPTX: tailEnd type="triangle", size med). */
+function LineView({ el }: { el: SlideElement }) {
+  const s = el.shape!
+  const sw = s.stroke_width ?? 1
+  const color = s.stroke ?? '#000'
+  const len = Math.hypot(el.w, el.h) || 1
+  const ux = el.w / len, uy = el.h / len
+  const head = s.arrow === 'end' ? Math.max(6, sw * 3) : 0
+  const bx = el.w - ux * head, by = el.h - uy * head
+  const left = Math.min(0, el.w), top = Math.min(0, el.h)
+  return (
+    <svg data-el={el.id} data-locked={el.locked || undefined} style={{ position: 'absolute', left: el.x + left - head, top: el.y + top - head, overflow: 'visible' }}
+      width={Math.abs(el.w) + 2 * head || 1} height={Math.abs(el.h) + 2 * head || 1}>
+      <g transform={`translate(${head - left} ${head - top})`}>
+        <line x1={0} y1={0} x2={head ? bx : el.w} y2={head ? by : el.h} stroke={color} strokeWidth={sw} />
+        {head > 0 && <polygon fill={color} points={`${el.w},${el.h} ${bx - uy * head / 2},${by + ux * head / 2} ${bx + uy * head / 2},${by - ux * head / 2}`} />}
+      </g>
+    </svg>
+  )
+}
+
 export function ElementView({ el, hidden }: { el: SlideElement; hidden?: boolean }) {
   const box: React.CSSProperties = { position: 'absolute', left: el.x, top: el.y, width: el.w, height: el.h, visibility: hidden ? 'hidden' : undefined }
+  const locked = el.locked || undefined
   if (el.type === 'text' && el.text) {
-    return <div className="slide-text" data-el={el.id} style={{ ...box, ...textStyle(el) }}><div><TextBody el={el} /></div></div>
+    return <div className="slide-text" data-el={el.id} data-locked={locked} style={{ ...box, ...textStyle(el) }}><div><TextBody el={el} /></div></div>
+  }
+  if (el.type === 'icon' && el.icon) {
+    return <img data-el={el.id} data-locked={locked} src={iconSrc(el.icon.name, el.icon.color)} alt="" draggable={false} crossOrigin="anonymous"
+      style={{ ...box, display: 'block' }} />
   }
   if (el.type === 'image' && el.image) {
     return (
-      <div data-el={el.id} style={{ ...box, borderRadius: el.image.radius ?? 0, overflow: 'hidden' }}>
+      <div data-el={el.id} data-locked={locked} style={{ ...box, borderRadius: el.image.radius ?? 0, overflow: 'hidden' }}>
         <img src={el.image.src} alt="" draggable={false} crossOrigin="anonymous"
           style={{ width: '100%', height: '100%', objectFit: el.image.fit ?? 'cover', display: 'block' }} />
       </div>
@@ -44,15 +74,9 @@ export function ElementView({ el, hidden }: { el: SlideElement; hidden?: boolean
   }
   if (el.type === 'shape' && el.shape) {
     const s = el.shape
-    if (s.kind === 'line') {
-      return (
-        <svg data-el={el.id} style={{ ...box, overflow: 'visible' }} width={Math.max(1, el.w)} height={Math.max(1, el.h)}>
-          <line x1={0} y1={0} x2={el.w} y2={el.h} stroke={s.stroke ?? '#000'} strokeWidth={s.stroke_width ?? 1} />
-        </svg>
-      )
-    }
+    if (s.kind === 'line') return <LineView el={el} />
     return (
-      <div data-el={el.id} style={{
+      <div data-el={el.id} data-locked={locked} style={{
         ...box, background: s.fill ?? 'transparent', opacity: s.opacity ?? 1,
         border: s.stroke ? `${s.stroke_width ?? 1}px solid ${s.stroke}` : undefined, boxSizing: 'border-box',
         borderRadius: s.kind === 'ellipse' ? '50%' : s.radius ?? 0,

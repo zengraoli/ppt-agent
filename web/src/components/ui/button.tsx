@@ -3,11 +3,11 @@ import * as React from 'react'
 import { cn } from '@/lib/utils'
 
 const buttonVariants = cva(
-  'inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md text-[13px] font-medium leading-5 transition-colors disabled:pointer-events-none disabled:opacity-45 outline-none focus-visible:ring-2 focus-visible:ring-board/30 cursor-pointer',
+  'inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md text-[13px] font-medium leading-5 transition-colors disabled:pointer-events-none disabled:opacity-45 outline-none focus-visible:ring-2 focus-visible:ring-primary/30 cursor-pointer',
   {
     variants: {
       variant: {
-        primary: 'bg-board text-on-board hover:bg-board-raised',
+        primary: 'bg-primary text-on-primary hover:bg-primary/85',
         secondary: 'bg-chalk text-ink border border-line hover:bg-paper',
         ghost: 'text-ink hover:bg-paper',
         danger: 'bg-laser text-white hover:bg-laser/90',
@@ -32,7 +32,7 @@ export function Chip({ selected, className, ...props }: React.ButtonHTMLAttribut
       type="button"
       className={cn(
         'inline-flex h-[30px] items-center gap-1.5 rounded-full border px-3 text-[13px] leading-5 transition-colors cursor-pointer',
-        selected ? 'border-board bg-board text-on-board' : 'border-line bg-chalk text-ink hover:border-mist',
+        selected ? 'border-primary bg-primary text-on-primary' : 'border-line bg-chalk text-ink hover:border-mist',
         className,
       )}
       {...props}
@@ -48,7 +48,7 @@ export function Segmented<T extends string>({ value, options, onChange, classNam
       {options.map((o) => (
         <button key={o.value} type="button" disabled={o.disabled} onClick={() => onChange(o.value)}
           className={cn('inline-flex h-7 items-center gap-1.5 rounded-md px-3 text-[13px] cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed',
-            value === o.value ? 'bg-board text-on-board' : 'text-ink hover:bg-chalk')}>
+            value === o.value ? 'bg-primary text-on-primary' : 'text-ink hover:bg-chalk')}>
           {o.label}
         </button>
       ))}
@@ -59,8 +59,8 @@ export function Segmented<T extends string>({ value, options, onChange, classNam
 export function Switch({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label?: string }) {
   return (
     <button type="button" role="switch" aria-checked={checked} aria-label={label} onClick={() => onChange(!checked)}
-      className={cn('relative h-5 w-9 rounded-full transition-colors cursor-pointer', checked ? 'bg-board' : 'bg-line')}>
-      <span className={cn('absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-all', checked ? 'left-[18px]' : 'left-0.5')} />
+      className={cn('relative h-5 w-9 rounded-full transition-colors cursor-pointer', checked ? 'bg-primary' : 'bg-line')}>
+      <span className={cn('absolute top-0.5 h-4 w-4 rounded-full shadow transition-all', checked ? 'left-[18px] bg-on-primary' : 'left-0.5 bg-ink')} />
     </button>
   )
 }

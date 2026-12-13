@@ -27,7 +27,7 @@ export function FloatingToolbar({ el, slideId }: { el: SlideElement; slideId: st
   }
 
   return (
-    <div onPointerDown={stop} className="flex h-11 items-center gap-0.5 whitespace-nowrap rounded-xl border border-line bg-chalk px-2 shadow-[0_6px_24px_rgba(23,51,45,0.12)]">
+    <div onPointerDown={stop} className="flex h-11 items-center gap-0.5 whitespace-nowrap rounded-xl border border-line bg-chalk px-2 shadow-[0_6px_24px_rgba(0,0,0,0.5)]">
       {el.type === 'text' && el.text && (
         <>
           <DropdownMenu>
@@ -53,7 +53,7 @@ export function FloatingToolbar({ el, slideId }: { el: SlideElement; slideId: st
             <PopoverContent align="start" className="w-auto p-3" onPointerDown={stop}>
               <div className="mb-2 text-xs text-graphite">模板配色</div>
               <div className="flex gap-2">
-                {palette.map((c) => <button key={c} title={c} onClick={() => patchText({ color: c })} className={cn('h-6 w-6 rounded-full border border-line cursor-pointer', c === el.text!.color && 'ring-2 ring-board ring-offset-1')} style={{ background: c }} />)}
+                {palette.map((c) => <button key={c} title={c} onClick={() => patchText({ color: c })} className={cn('h-6 w-6 rounded-full border border-line cursor-pointer', c === el.text!.color && 'ring-2 ring-primary ring-offset-1')} style={{ background: c }} />)}
                 {['#FFFFFF', '#000000'].map((c) => <button key={c} title={c} onClick={() => patchText({ color: c })} className="h-6 w-6 rounded-full border border-line cursor-pointer" style={{ background: c }} />)}
               </div>
               <label className="mt-3 flex items-center gap-2 text-xs text-graphite">自定义 <input type="color" value={el.text.color.slice(0, 7)} onChange={(e) => patchText({ color: e.target.value.toUpperCase() }, `color:${el.id}`)} /></label>

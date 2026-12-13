@@ -19,6 +19,8 @@ interface DeckState {
   future: Deck[]
   saving: boolean
   dirty: boolean
+  saveError: string | null
+  savedAt: number | null
   annotations: Annotation[]
   preview: Deck | null
   reset: () => void
@@ -44,7 +46,7 @@ let lastCoalesce: { key: string; t: number } | null = null
 
 export const useDeck = create<DeckState>((set, get) => ({
   deckId: null, deck: null, versionSeq: 0, readonly: false, current: 0, selected: null, editingText: null, mode: 'edit',
-  past: [], future: [], saving: false, dirty: false, annotations: [], preview: null,
+  past: [], future: [], saving: false, dirty: false, saveError: null, savedAt: null, annotations: [], preview: null,
 
   reset: () => {
     if (saveTimer) clearTimeout(saveTimer)
@@ -119,7 +121,9 @@ export const useDeck = create<DeckState>((set, get) => ({
     try {
       const r = await api.saveDeck(deckId, deck)
       if (get().deck === deck) set({ dirty: false })
-      set({ versionSeq: r.version_seq })
+      set({ versionSeq: r.version_seq, saveError: null, savedAt: Date.now() })
+    } catch (e) {
+      set({ saveError: (e as Error).message || '保存失败' })  // shown in the toolbar with a retry button
     } finally {
       set({ saving: false })
     }
@@ -131,6 +135,11 @@ export const useDeck = create<DeckState>((set, get) => ({
   setPreview: (d) => set({ preview: d }),
 }))
 
-window.addEventListener('beforeunload', () => { if (useDeck.getState().dirty) useDeck.getState().saveNow() })
+window.addEventListener('beforeunload', (e) => {
+  const st = useDeck.getState()
+  if (!st.dirty && !st.saving) return
+  st.saveNow()
+  e.preventDefault()  // the browser asks before leaving while edits are not saved yet
+})
 
 if (import.meta.env.DEV) (window as unknown as { __deck: typeof useDeck }).__deck = useDeck

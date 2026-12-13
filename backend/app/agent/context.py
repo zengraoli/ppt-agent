@@ -35,7 +35,7 @@ def file_lines(db: Session, conv_id: str) -> list[str]:
         else:
             size = meta.get("chars")
             summary = (f.summary or meta.get("error") or "")[:800].replace("\n", " ")
-            out.append(f"- [文档] {f.name}（file_id={f.id}，状态 {f.status}，{size or '?'} 字）：{summary}")
+            out.append(f"- [文档] {f.name}（file_id={f.id}，状态 {f.status}，{size or '?'} 字，判断用途：{f.role or 'content'}）：{summary}")
     return out
 
 
@@ -114,7 +114,14 @@ def history_items(db: Session, conv: Conversation, current_from_seq: int, images
         elif m.kind == "tool_call":
             items.append({"type": "function_call", "call_id": c["call_id"], "name": c["name"], "arguments": c["arguments"]})
         elif m.kind == "tool_result":
-            out = c["output"] if m.seq >= current_from_seq else _slim(c.get("name", ""), c["output"])
+            current = m.seq >= current_from_seq
+            out = c["output"] if current else _slim(c.get("name", ""), c["output"])
+            if c.get("attach"):
+                from ..services.file_parts import describe, parts_for
+                if current:  # this turn: the images / PDF pages themselves
+                    out = [{"type": "input_text", "text": out}, *parts_for(db, c["attach"])]
+                else:  # older turns: a note only (re-read when needed), so big files aren't paid for on every request
+                    out = out + describe(c["attach"])
             items.append({"type": "function_call_output", "call_id": c["call_id"], "output": out})
     return items
 

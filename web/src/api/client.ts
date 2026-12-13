@@ -48,7 +48,8 @@ export type SSEHandler = (event: string, data: any) => void
 
 /** POST that returns text/event-stream; calls onEvent for each event. Resolves when the stream ends. */
 export async function postSSE(url: string, body: unknown, onEvent: SSEHandler, signal?: AbortSignal): Promise<void> {
-  const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal })
+  const form = body instanceof FormData
+  const r = await fetch(url, { method: 'POST', headers: form ? undefined : { 'Content-Type': 'application/json' }, body: form ? body : JSON.stringify(body), signal })
   if (!r.ok || !r.body) {
     let msg = `请求失败（${r.status}）`
     try { const j = await r.json(); msg = typeof j.detail === 'string' ? j.detail : msg } catch { /* ignore */ }

@@ -3,6 +3,9 @@ import base64
 import hashlib
 import io
 import re
+import threading
+import time
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from urllib.parse import urljoin, urlparse
 
 import httpx
@@ -20,6 +23,16 @@ ATTR_RE = re.compile(r'\b(data-src|data-original|data-lazy-src|src)\s*=\s*["\'](
 OG_RE = re.compile(r'<meta[^>]+(?:property|name)=["\'](?:og:image|twitter:image)["\'][^>]*>', re.I)
 CONTENT_RE = re.compile(r'content=["\']([^"\']+)["\']', re.I)
 MAX_PAGES, MAX_CANDIDATES, PER_PAGE = 24, 20, 3
+TIME_BUDGET = 60       # seconds for one find_news_images call (search + downloads); what's found by then is used
+WORKERS = 8            # pages downloaded in parallel
+PAGE_TIMEOUT = httpx.Timeout(5, connect=3)
+# domestic design / architecture media (case images, site plans), searched like news sites
+DESIGN_DOMAINS = ("gooood.cn", "archdaily.cn", "landscape.cn", "zhulong.com", "rushi.net.cn", "archcollege.com",
+                  "ikuku.cn", "mooool.com", "iarch.cn", "goood.cn", "chla.com.cn", "abbs.com.cn")
+# other domestic hosts without a .cn suffix
+DOMESTIC_EXTRA = ("163.com", "qq.com", "sohu.com", "ifeng.com", "36kr.com", "eastmoney.com", "dfcfw.com", "zhihu.com",
+                  "bilibili.com", "toutiao.com", "baidu.com", "douban.com", "weibo.com", "huxiu.com", "jiemian.com",
+                  "yicai.com", "cls.cn", "guancha.cn", "huanqiu.com", "zhulong.com", "xinhuanet.com", "cctv.com")
 NEWS_DOMAINS = ("thepaper.cn", "news.cn", "xinhuanet.com", "people.com.cn", "chinanews.com", "cctv.com", "cnr.cn",
                 "chinadaily.com.cn", "gmw.cn", "ce.cn", "huanqiu.com", "bjnews.com.cn", "jiemian.com", "yicai.com",
                 "caixin.com", "36kr.com", "ifeng.com", "163.com", "sina.com.cn", "sohu.com", "qq.com", "guancha.cn",
@@ -38,7 +51,13 @@ def _host_in(url: str, domains: tuple[str, ...]) -> bool:
 
 
 def is_news(url: str) -> bool:
-    return _host_in(url, NEWS_DOMAINS)
+    return _host_in(url, NEWS_DOMAINS) or _host_in(url, DESIGN_DOMAINS)
+
+
+def is_domestic(url: str) -> bool:
+    """Sites reachable quickly from mainland China without a proxy (direct connection)."""
+    host = (urlparse(url).hostname or "").lower()
+    return host.endswith(".cn") or _host_in(url, DOMESTIC_EXTRA + NEWS_DOMAINS + DESIGN_DOMAINS + DOC_DOMAINS)
 
 
 def is_doc_site(url: str) -> bool:
@@ -50,24 +69,42 @@ def page_rank(url: str) -> int:
     return 0 if is_news(url) else 2 if is_doc_site(url) else 1
 
 
-def search_pages(queries: list[str], seen: set[str]) -> list[dict]:
-    """Search each query, dedupe; news sites first, document libraries last (search order kept within each group)."""
+def search_pages(queries: list[str], seen: set[str], foreign: bool = False) -> list[dict]:
+    """Search each query, dedupe; foreign sites dropped unless asked for (slow or blocked over a direct connection);
+    news / design sites first, document libraries last (search order kept within each group)."""
     out = []
     for q in queries:
         for r in deepseek.search(q, count=10):
-            if r["url"] not in seen:
+            if r["url"] not in seen and (foreign or is_domestic(r["url"])):
                 seen.add(r["url"])
                 out.append(r)
     return sorted(out, key=lambda r: page_rank(r["url"]))
 
 
-def broader_queries(topic: str) -> list[str]:
+QUERY_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["queries", "broader"],
+                "properties": {"queries": {"type": "array", "items": {"type": "string"}},
+                               "broader": {"type": "array", "items": {"type": "string"}}}}
+
+
+def plan_queries(topic: str) -> tuple[list[str], list[str]]:
+    """Short Chinese search words for the topic (the agent's topic can be a long English sentence)."""
     try:
-        return structured("把这个配图搜索主题改写成 3 个更宽泛、更容易搜到新闻照片的中文搜索词（去掉修饰语，保留核心对象；可以换成上位概念或相关的著名事件/地点）。",
-                          f"主题：{topic}", "queries", BROADEN_SCHEMA)["queries"][:3]
+        d = structured("给 PPT 配图找网页图片，把主题改写成中文搜索词。queries：2–3 个简短的中文搜索词（每个不超过 12 个字，"
+                       "外国地名、人名、项目名用常见中文译名，可保留一个英文专名）；broader：3 个更宽泛的中文词（上位概念或相关的著名事件 / 地点）。"
+                       "不要堆砌网站名和图纸类型。", f"主题：{topic}", "queries", QUERY_SCHEMA)
+        q = [x.strip()[:24] for x in d["queries"] if x.strip()][:3]
+        b = [x.strip()[:24] for x in d["broader"] if x.strip()][:3]
+        if q:
+            return q, b
     except Exception:  # noqa: BLE001
-        words = [w for w in re.split(r"[\s，,、]+", topic) if w]
-        return words[:2] or [topic[:4]]
+        pass
+    words = [w for w in re.split(r"[\s，,、]+", topic) if w]
+    return [" ".join(words[:3])[:24] or topic[:12]], words[:2]
+
+
+def broader_queries(topic: str) -> list[str]:
+    return plan_queries(topic)[1]
+
 
 PICK_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["picks"],
                "properties": {"picks": {"type": "array", "items": {
@@ -105,45 +142,71 @@ def usable(data: bytes) -> Image.Image | None:
     return im if w >= 600 and h >= 350 and 0.5 <= w / h <= 3 else None
 
 
-def collect(topic: str, cancelled=lambda: False, want: int = 6) -> list[dict]:
-    """Candidates from news pages first; if fewer than want*1.5, search again with broader keywords."""
+def collect(topic: str, cancelled=lambda: False, want: int = 6, foreign: bool = False, budget: float = TIME_BUDGET) -> list[dict]:
+    """Candidates from news / design pages; if fewer than want*1.5, search again with broader words. Stops at the time
+    budget and uses what it has."""
+    deadline = time.time() + budget
     seen: set[str] = set()
     cands: list[dict] = []
     hashes: set[str] = set()
-    _collect_from(search_pages([f"{topic} 新闻", topic, f"{topic} 新闻 图片"], seen), cands, hashes, cancelled)
-    if len(cands) < min(MAX_CANDIDATES, int(want * 1.5)) and not cancelled():
-        _collect_from(search_pages([f"{q} 新闻" for q in broader_queries(topic)], seen), cands, hashes, cancelled)
+    queries, broader = plan_queries(topic)
+    _collect_from(search_pages(queries, seen, foreign), cands, hashes, lambda: cancelled() or time.time() > deadline)
+    if len(cands) < min(MAX_CANDIDATES, int(want * 1.5)) and not cancelled() and time.time() < deadline - 10:
+        _collect_from(search_pages(broader, seen, foreign), cands, hashes, lambda: cancelled() or time.time() > deadline)
     return cands
 
 
-def _collect_from(results: list[dict], cands: list[dict], hashes: set[str], cancelled) -> None:
-    with httpx.Client(headers={"User-Agent": UA}, timeout=httpx.Timeout(10, connect=5), follow_redirects=True, trust_env=False) as web:
-        for res in results[:MAX_PAGES]:
-            if cancelled() or len(cands) >= MAX_CANDIDATES:
-                break
-            try:
-                page = web.get(res["url"])
-                if page.status_code != 200:
-                    continue
-            except httpx.HTTPError:
+def _page_images(web: httpx.Client, res: dict, hashes: set[str], lock: threading.Lock, stop) -> list[dict]:
+    out = []
+    try:
+        page = web.get(res["url"])
+        if page.status_code != 200:
+            return out
+    except httpx.HTTPError:
+        return out
+    for iu in extract_image_urls(page.text, str(page.url))[:15]:
+        if stop():
+            break
+        try:
+            ir = web.get(iu, headers={"Referer": str(page.url)})
+        except httpx.HTTPError:
+            continue
+        if ir.status_code != 200 or usable(ir.content) is None:
+            continue
+        h = hashlib.sha1(ir.content).hexdigest()
+        with lock:
+            if h in hashes:
                 continue
-            got = 0
-            for iu in extract_image_urls(page.text, str(page.url))[:15]:
-                try:
-                    ir = web.get(iu, headers={"Referer": str(page.url)})
-                except httpx.HTTPError:
-                    continue
-                if ir.status_code != 200 or usable(ir.content) is None:
-                    continue
-                h = hashlib.sha1(ir.content).hexdigest()
-                if h in hashes:
-                    continue
-                hashes.add(h)
-                cands.append({"data": ir.content, "page_url": res["url"], "page_title": res.get("title", ""),
-                              "site_name": res.get("site_name") or urlparse(res["url"]).netloc})
-                got += 1
-                if got >= PER_PAGE or len(cands) >= MAX_CANDIDATES:
-                    break
+            hashes.add(h)
+        out.append({"data": ir.content, "page_url": res["url"], "page_title": res.get("title", ""),
+                    "site_name": res.get("site_name") or urlparse(res["url"]).netloc})
+        if len(out) >= PER_PAGE:
+            break
+    return out
+
+
+def _collect_from(results: list[dict], cands: list[dict], hashes: set[str], cancelled) -> None:
+    """Download pages in parallel (WORKERS at a time, short timeouts); keep page order among the results."""
+    lock = threading.Lock()
+    stop = lambda: cancelled() or len(cands) >= MAX_CANDIDATES  # noqa: E731
+    pages = results[:MAX_PAGES]
+    found: dict[int, list[dict]] = {}
+    with httpx.Client(headers={"User-Agent": UA}, timeout=PAGE_TIMEOUT, follow_redirects=True, trust_env=False) as web, \
+            ThreadPoolExecutor(WORKERS) as pool:
+        futs = {pool.submit(_page_images, web, r, hashes, lock, stop): i for i, r in enumerate(pages)}
+        for fut in as_completed(futs):
+            try:
+                found[futs[fut]] = fut.result()
+            except Exception:  # noqa: BLE001
+                found[futs[fut]] = []
+            if stop():
+                for f in futs:
+                    f.cancel()
+                break
+    for i in sorted(found):
+        for c in found[i]:
+            if len(cands) < MAX_CANDIDATES:
+                cands.append(c)
 
 
 def _thumb(data: bytes) -> str:
@@ -162,7 +225,8 @@ def choose(topic: str, cands: list[dict], count: int) -> list[dict]:
         content += [{"type": "input_text", "text": f"图 {i}，来自文章《{c['page_title']}》"},
                     {"type": "input_image", "image_url": _thumb(c["data"])}]
     out = structured(f"为 PPT 挑配图。只选与主题相关、清晰的照片。必须排除：画面里有大字标题、大段文字或字幕条的图；"
-                     f"带明显水印、台标或网站 logo 的图；PPT 页面、文档或网页的截图；图表、信息图、海报、广告、二维码、人物头像。"
+                     f"带明显水印、台标或网站 logo 的图；PPT 页面、文档或网页的截图；数据图表、信息图、海报、广告、二维码、人物头像。"
+                     f"建筑、景观、产品这类设计主题，总平面、剖面、效果图等设计图纸可以选。"
                      f"最多 {count} 张，每张写一句不超过 20 字的中文说明。都不合适就返回空数组。", content, "picks", PICK_SCHEMA)
     picks, used = [], set()
     for p in out["picks"]:
@@ -172,9 +236,9 @@ def choose(topic: str, cands: list[dict], count: int) -> list[dict]:
     return picks[:count]
 
 
-def find_news_images(db: Session, topic: str, count: int = 6, cancelled=lambda: False) -> list[dict]:
+def find_news_images(db: Session, topic: str, count: int = 6, cancelled=lambda: False, foreign: bool = False) -> list[dict]:
     count = max(1, min(10, count))
-    picks = choose(topic, collect(topic, cancelled, count), count)
+    picks = choose(topic, collect(topic, cancelled, count, foreign), count)
     out = []
     for p in picks:
         src = {"page_url": p["page_url"], "page_title": p["page_title"], "site_name": p["site_name"]}

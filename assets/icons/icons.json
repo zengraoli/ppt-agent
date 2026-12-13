@@ -1,0 +1,294 @@
+[
+ {
+  "name": "key",
+  "zh": "密钥 钥匙 私钥 公钥"
+ },
+ {
+  "name": "key-round",
+  "zh": "密钥 钥匙 口令"
+ },
+ {
+  "name": "lock",
+  "zh": "加密 锁 保密 安全"
+ },
+ {
+  "name": "unlock",
+  "zh": "解密 解锁 破解"
+ },
+ {
+  "name": "shield",
+  "zh": "安全 防护 保护"
+ },
+ {
+  "name": "shield-alert",
+  "zh": "风险 安全 警告 威胁"
+ },
+ {
+  "name": "shield-check",
+  "zh": "合规 安全 认证 通过"
+ },
+ {
+  "name": "alert-triangle",
+  "zh": "警告 风险 注意 危险"
+ },
+ {
+  "name": "eye",
+  "zh": "监控 窥探 可见 隐私"
+ },
+ {
+  "name": "fingerprint",
+  "zh": "身份 认证 生物识别"
+ },
+ {
+  "name": "file-text",
+  "zh": "文档 报告 文件 标准"
+ },
+ {
+  "name": "file-check",
+  "zh": "审核 合规 签名 验证"
+ },
+ {
+  "name": "file-lock",
+  "zh": "机密文件 加密文档"
+ },
+ {
+  "name": "book-open",
+  "zh": "学习 知识 教材 阅读"
+ },
+ {
+  "name": "user",
+  "zh": "用户 个人 角色"
+ },
+ {
+  "name": "users",
+  "zh": "团队 用户 人群 社会"
+ },
+ {
+  "name": "building",
+  "zh": "企业 公司 机构"
+ },
+ {
+  "name": "landmark",
+  "zh": "政府 银行 机构 监管"
+ },
+ {
+  "name": "graduation-cap",
+  "zh": "教育 学校 学生 培训"
+ },
+ {
+  "name": "cpu",
+  "zh": "芯片 计算 处理器 算力"
+ },
+ {
+  "name": "server",
+  "zh": "服务器 后台 数据中心"
+ },
+ {
+  "name": "database",
+  "zh": "数据库 数据 存储"
+ },
+ {
+  "name": "cloud",
+  "zh": "云 云计算 云服务"
+ },
+ {
+  "name": "network",
+  "zh": "网络 互联 拓扑"
+ },
+ {
+  "name": "code",
+  "zh": "代码 编程 软件 开发"
+ },
+ {
+  "name": "link",
+  "zh": "链接 关联 连接"
+ },
+ {
+  "name": "unlink",
+  "zh": "断开 失效 脱钩"
+ },
+ {
+  "name": "clock",
+  "zh": "时间 时钟 期限"
+ },
+ {
+  "name": "calendar",
+  "zh": "日期 日程 计划 年份"
+ },
+ {
+  "name": "timer",
+  "zh": "倒计时 速度 时效"
+ },
+ {
+  "name": "hourglass",
+  "zh": "时间窗口 等待 期限"
+ },
+ {
+  "name": "history",
+  "zh": "历史 过去 回顾"
+ },
+ {
+  "name": "trending-up",
+  "zh": "增长 上升 提升 趋势"
+ },
+ {
+  "name": "trending-down",
+  "zh": "下降 减少 衰退"
+ },
+ {
+  "name": "bar-chart",
+  "zh": "统计 数据 柱状图 对比"
+ },
+ {
+  "name": "pie-chart",
+  "zh": "占比 份额 构成"
+ },
+ {
+  "name": "chart-line",
+  "zh": "趋势 走势 曲线"
+ },
+ {
+  "name": "activity",
+  "zh": "活动 指标 波动 监测"
+ },
+ {
+  "name": "gauge",
+  "zh": "性能 指标 速度 水平"
+ },
+ {
+  "name": "target",
+  "zh": "目标 定位 重点"
+ },
+ {
+  "name": "search",
+  "zh": "搜索 调查 查找 分析"
+ },
+ {
+  "name": "settings",
+  "zh": "设置 配置 参数 机制"
+ },
+ {
+  "name": "wrench",
+  "zh": "工具 维修 修复 运维"
+ },
+ {
+  "name": "rocket",
+  "zh": "启动 发布 加速 创新"
+ },
+ {
+  "name": "lightbulb",
+  "zh": "想法 创意 启发 建议"
+ },
+ {
+  "name": "flag",
+  "zh": "里程碑 目标 标志"
+ },
+ {
+  "name": "refresh-cw",
+  "zh": "更新 迁移 替换 循环"
+ },
+ {
+  "name": "check-circle",
+  "zh": "完成 正确 通过 优势"
+ },
+ {
+  "name": "x-circle",
+  "zh": "失败 错误 禁止 劣势"
+ },
+ {
+  "name": "globe",
+  "zh": "全球 国际 互联网 世界"
+ },
+ {
+  "name": "map-pin",
+  "zh": "地点 位置 地区"
+ },
+ {
+  "name": "package",
+  "zh": "产品 软件包 交付"
+ },
+ {
+  "name": "truck",
+  "zh": "物流 运输 供应链"
+ },
+ {
+  "name": "credit-card",
+  "zh": "支付 金融 银行卡"
+ },
+ {
+  "name": "coins",
+  "zh": "成本 资金 金钱 经济"
+ },
+ {
+  "name": "banknote",
+  "zh": "金融 货币 交易"
+ },
+ {
+  "name": "heart",
+  "zh": "健康 医疗 关怀 喜爱"
+ },
+ {
+  "name": "leaf",
+  "zh": "环保 绿色 自然 可持续"
+ },
+ {
+  "name": "sun",
+  "zh": "能源 阳光 白天"
+ },
+ {
+  "name": "zap",
+  "zh": "快速 能量 电力 冲击"
+ },
+ {
+  "name": "message-circle",
+  "zh": "沟通 消息 聊天 反馈"
+ },
+ {
+  "name": "mail",
+  "zh": "邮件 通信 通知"
+ },
+ {
+  "name": "star",
+  "zh": "重点 亮点 优秀 评价"
+ },
+ {
+  "name": "layers",
+  "zh": "层次 架构 分层 体系"
+ },
+ {
+  "name": "brain",
+  "zh": "人工智能 AI 思考 智能"
+ },
+ {
+  "name": "bot",
+  "zh": "机器人 AI 自动化 智能体"
+ },
+ {
+  "name": "atom",
+  "zh": "量子 物理 科学"
+ },
+ {
+  "name": "scale",
+  "zh": "法律 公平 权衡 监管"
+ },
+ {
+  "name": "factory",
+  "zh": "工业 制造 工厂"
+ },
+ {
+  "name": "smartphone",
+  "zh": "手机 移动 终端 应用"
+ },
+ {
+  "name": "wifi",
+  "zh": "无线 网络 通信"
+ },
+ {
+  "name": "bug",
+  "zh": "漏洞 缺陷 攻击"
+ },
+ {
+  "name": "handshake",
+  "zh": "合作 协议 信任 握手"
+ }
+]
