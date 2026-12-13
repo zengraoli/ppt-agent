@@ -1,0 +1,50 @@
+{
+  "id": "morandi-watercolor",
+  "name": "莫兰迪水彩",
+  "source": "builtin",
+  "style_brief": "以米白纸纹为底，四角点染灰粉与灰绿水彩花叶，佐以纤细的哑金线条和舒展留白，营造适合课程汇报与通用演示的清雅氛围。",
+  "palette": {
+    "bg": "#F8F5EE",
+    "primary": "#B99A9F",
+    "secondary": "#98A79B",
+    "accent": "#AF955C",
+    "text": "#303632",
+    "text_muted": "#5C655F"
+  },
+  "fonts": {
+    "title": "Noto Serif SC",
+    "body": "Noto Sans SC"
+  },
+  "backgrounds": {
+    "cover": {
+      "src": "cover.jpg",
+      "safe_area": {
+        "x": 0.188,
+        "y": 0.028,
+        "w": 0.625,
+        "h": 0.944
+      },
+      "is_dark": false
+    },
+    "section": {
+      "src": "section.jpg",
+      "safe_area": {
+        "x": 0.18,
+        "y": 0.028,
+        "w": 0.609,
+        "h": 0.944
+      },
+      "is_dark": false
+    },
+    "content": {
+      "src": "content.jpg",
+      "safe_area": {
+        "x": 0.094,
+        "y": 0.028,
+        "w": 0.828,
+        "h": 0.944
+      },
+      "is_dark": false
+    }
+  }
+}

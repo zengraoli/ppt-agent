@@ -1,0 +1,42 @@
+@import "tailwindcss";
+
+/* Design tokens from the Figma file (variables on screens 01 and 04). */
+@theme {
+  --color-board: #17332d;
+  --color-board-raised: #24483f;
+  --color-on-board: #e9efea;
+  --color-on-board-muted: #9db3aa;
+  --color-ink: #1a1f1d;
+  --color-graphite: #66706b;
+  --color-mist: #9aa39e;
+  --color-line: #dde1dd;
+  --color-paper: #f5f6f4;
+  --color-screen: #eef0ed;
+  --color-chalk: #ffffff;
+  --color-laser: #e2382c;
+  --font-sans: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  --font-serif: "Noto Serif SC", "Songti SC", "SimSun", serif;
+}
+
+html, body, #root { height: 100%; }
+body { margin: 0; background: var(--color-screen); color: var(--color-ink); font-family: var(--font-sans);
+  font-size: 14px; line-height: 22px; -webkit-font-smoothing: antialiased; }
+
+/* Slide text rendering: must match backend/app/services/pptx_export.py (verified in Phase 0 / V3). */
+.slide-text { display: flex; flex-direction: column; white-space: pre-wrap; overflow-wrap: anywhere;
+  line-break: strict; -webkit-font-smoothing: antialiased; }
+.slide-text p { margin: 0; }
+.slide-text p.bullet { position: relative; padding-left: 1.1em; }
+.slide-text p.bullet::before { content: "\2022"; position: absolute; left: 0; font-family: Arial, sans-serif; }
+
+.markdown p { margin: 0 0 8px; }
+.markdown p:last-child { margin-bottom: 0; }
+.markdown ul, .markdown ol { margin: 4px 0 8px; padding-left: 20px; }
+.markdown ul { list-style: disc; }
+.markdown ol { list-style: decimal; }
+.markdown a { color: var(--color-board); text-decoration: underline; text-underline-offset: 2px; }
+.markdown strong { font-weight: 600; }
+.markdown code { background: var(--color-paper); padding: 0 4px; border-radius: 4px; font-size: 13px; }
+.markdown h1, .markdown h2, .markdown h3 { font-weight: 600; margin: 8px 0 4px; }
+
+.scrollbar-thin { scrollbar-width: thin; scrollbar-color: #c9cfca transparent; }

@@ -1,0 +1,21 @@
+.env
+.env.*
+!.env.example
+.devin/*.local.json
+
+data/
+__pycache__/
+*.pyc
+node_modules/
+web/dist/
+.pytest_cache/
+experiments/**/out*/
+assets/fonts/*.ttf
+assets/fonts/*.woff2
+e2e/out/
+
+# 本地参考材料（来源和授权不明的模板、Kimi 生成的对比稿），不进仓库
+kimi/
+
+# 浏览器端到端脚本只在本地使用，不进仓库
+e2e/

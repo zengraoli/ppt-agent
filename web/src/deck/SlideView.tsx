@@ -1,0 +1,83 @@
+import * as React from 'react'
+import type { Slide, SlideElement } from '@/api/types'
+import { cn } from '@/lib/utils'
+
+export const SLIDE_W = 1280
+export const SLIDE_H = 720
+
+const JUSTIFY = { top: 'flex-start', middle: 'center', bottom: 'flex-end' } as const
+
+export function TextBody({ el }: { el: SlideElement }) {
+  const t = el.text!
+  return (
+    <>
+      {t.paragraphs.map((p, i) => (
+        <p key={i} className={p.bullet ? 'bullet' : undefined} style={i > 0 && p.bullet ? { marginTop: '0.5em' } : undefined}>
+          {p.text || '\u200b'}
+        </p>
+      ))}
+    </>
+  )
+}
+
+export function textStyle(el: SlideElement): React.CSSProperties {
+  const t = el.text!
+  return {
+    fontFamily: `'${t.font}'`, fontSize: t.size, lineHeight: t.line_height, color: t.color,
+    fontWeight: t.bold ? 700 : 400, fontStyle: t.italic ? 'italic' : 'normal', textAlign: t.align,
+    justifyContent: JUSTIFY[t.valign] ?? 'flex-start',
+  }
+}
+
+export function ElementView({ el, hidden }: { el: SlideElement; hidden?: boolean }) {
+  const box: React.CSSProperties = { position: 'absolute', left: el.x, top: el.y, width: el.w, height: el.h, visibility: hidden ? 'hidden' : undefined }
+  if (el.type === 'text' && el.text) {
+    return <div className="slide-text" data-el={el.id} style={{ ...box, ...textStyle(el) }}><div><TextBody el={el} /></div></div>
+  }
+  if (el.type === 'image' && el.image) {
+    return (
+      <div data-el={el.id} style={{ ...box, borderRadius: el.image.radius ?? 0, overflow: 'hidden' }}>
+        <img src={el.image.src} alt="" draggable={false} crossOrigin="anonymous"
+          style={{ width: '100%', height: '100%', objectFit: el.image.fit ?? 'cover', display: 'block' }} />
+      </div>
+    )
+  }
+  if (el.type === 'shape' && el.shape) {
+    const s = el.shape
+    if (s.kind === 'line') {
+      return (
+        <svg data-el={el.id} style={{ ...box, overflow: 'visible' }} width={Math.max(1, el.w)} height={Math.max(1, el.h)}>
+          <line x1={0} y1={0} x2={el.w} y2={el.h} stroke={s.stroke ?? '#000'} strokeWidth={s.stroke_width ?? 1} />
+        </svg>
+      )
+    }
+    return (
+      <div data-el={el.id} style={{
+        ...box, background: s.fill ?? 'transparent', opacity: s.opacity ?? 1,
+        border: s.stroke ? `${s.stroke_width ?? 1}px solid ${s.stroke}` : undefined, boxSizing: 'border-box',
+        borderRadius: s.kind === 'ellipse' ? '50%' : s.radius ?? 0,
+      }} />
+    )
+  }
+  return null
+}
+
+/** Renders one slide at 1280x720 and scales it to `width` CSS pixels. */
+export const SlideView = React.forwardRef<HTMLDivElement, {
+  slide: Slide; width: number; className?: string; hideElement?: string | null; children?: React.ReactNode
+}>(({ slide, width, className, hideElement, children }, ref) => {
+  const scale = width / SLIDE_W
+  const bg = slide.background ?? {}
+  return (
+    <div className={cn('relative overflow-hidden', className)} style={{ width, height: SLIDE_H * scale }}>
+      <div ref={ref} className="slide-canvas absolute left-0 top-0 origin-top-left overflow-hidden" style={{
+        width: SLIDE_W, height: SLIDE_H, transform: `scale(${scale})`,
+        backgroundColor: bg.color ?? '#ffffff', backgroundImage: bg.image ? `url("${bg.image}")` : undefined, backgroundSize: '100% 100%',
+      }}>
+        {slide.elements.map((el) => <ElementView key={el.id} el={el} hidden={hideElement === el.id} />)}
+        {children}
+      </div>
+    </div>
+  )
+})
+SlideView.displayName = 'SlideView'
