@@ -18,6 +18,7 @@ export const useConversations = create<ListState>((set) => ({
 export interface SendBody {
   text?: string; file_ids?: string[]; answers?: { id: string; question: string; answer: string }[]
   outline_approval?: unknown; annotations?: unknown[]; snapshots?: { slide_id: string; data_url: string }[]; retry?: boolean
+  gen_mode?: 'template' | 'html'; template_id?: string | null
 }
 
 interface ChatState {
@@ -101,6 +102,15 @@ export const useChat = create<ChatState>((set, get) => ({
             for (let i = live.length - 1; i >= 0; i--) {
               const seg = live[i]
               if (seg.type === 'step' && seg.name === data.name && seg.ok === undefined) { live[i] = { ...seg, ok: data.ok }; break }
+            }
+            return { live }
+          }); break
+          case 'tool_progress': set((s) => {
+            // the step's text follows the progress of a long tool (“正在设计 3 / 12 页”), 11.4
+            const live = [...s.live]
+            for (let i = live.length - 1; i >= 0; i--) {
+              const seg = live[i]
+              if (seg.type === 'step' && seg.name === data.name && seg.ok === undefined) { live[i] = { ...seg, label: data.label }; break }
             }
             return { live }
           }); break

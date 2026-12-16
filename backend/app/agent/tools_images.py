@@ -1,4 +1,4 @@
-"""Illustration tools: generate_image (AI), find_news_images (news pages)."""
+"""Illustration tools: generate_image (AI), find_news_images (web pages; the name is kept, old conversations have it)."""
 from sqlalchemy import func, select
 
 from ..config import get_settings
@@ -10,6 +10,7 @@ from .tools import ToolContext, obj, tool
 
 SIZES = {"16:9": "1536x864", "4:3": "1280x960", "1:1": "1024x1024", "3:4": "960x1280"}
 PER_CONVERSATION = 8
+PER_DECK = 4  # AI pictures per generation (since the last outline approval), v0.3.1 round 7
 
 
 def image_calls_total() -> int:
@@ -21,11 +22,33 @@ def _ready(ctx: ToolContext) -> bool:
     return bool(ctx.conv.outline_json or ctx.conv.deck_id)
 
 
+def _source_ready(source: str):
+    """While generating, only the image sources picked on the outline card are offered; after the deck exists the user
+    may ask for any kind of picture in a modification."""
+    def ok(ctx: ToolContext) -> bool:
+        from .tools_flow import conv_sources
+        if ctx.conv.deck_id:
+            return True
+        src = conv_sources(ctx.conv.image_mode)
+        return bool(ctx.conv.outline_json) and (src is None or source in src)
+    return ok
+
+
+def _since_approval(ctx: ToolContext, name: str) -> int:
+    """Calls of a tool since the last outline approval."""
+    start = ctx.db.scalar(select(func.max(Message.seq)).where(Message.conversation_id == ctx.conv.id, Message.kind == "outline_approval")) or 0
+    return ctx.db.scalar(select(func.count()).select_from(Message).where(
+        Message.conversation_id == ctx.conv.id, Message.seq > start, Message.kind == "tool_result",
+        Message.content_json.like(f'%"name": "{name}"%'))) or 0
+
+
 @tool("generate_image", "用 AI 生成一张配图（不含文字的插画或照片风格图）。返回 asset_id，写页面时放进 image.asset_id。",
       obj({"prompt": {"type": "string", "description": "画面描述（中文或英文），说明主体、风格、色调；不要要求图里出现文字"},
            "aspect": {"type": "string", "enum": list(SIZES), "description": "默认 16:9"}}, ["prompt"]),
-      lambda a, c: f"生成配图：{a.get('prompt', '')[:20]}", available=_ready)
+      lambda a, c: f"生成配图：{a.get('prompt', '')[:20]}", available=_source_ready("ai"))
 def generate_image(ctx: ToolContext, args: dict):
+    if not ctx.conv.deck_id and _since_approval(ctx, "generate_image") >= PER_DECK:
+        return {"error": f"这份 PPT 已经生成了 {PER_DECK} 张图，达到每份的上限；其余页面用别的图或不带图的版式"}
     used = ctx.db.scalar(select(func.count()).select_from(Message).where(
         Message.conversation_id == ctx.conv.id, Message.kind == "tool_result", Message.content_json.like('%"name": "generate_image"%'))) or 0
     if used >= PER_CONVERSATION:
@@ -56,16 +79,23 @@ def earlier_news_images(ctx: ToolContext) -> int | None:
     return None
 
 
-@tool("find_news_images", "从同主题的国内新闻和设计类网页里找可用的图片（会自动挑选并写说明，约 1 分钟）。一份 PPT 只调用一次。返回 asset_id 列表，图源会在页面上标注。",
-      obj({"topic": {"type": "string", "description": "搜索主题，中文、简短（例如“坎伯兰公园 景观设计”），不要堆网站名"},
-           "count": {"type": "integer", "description": "需要几张（= 适合配图的页数），默认 6，最多 10"},
-           "foreign": {"type": "boolean", "description": "用户明确要国外来源时才设为 true；默认只用国内网站（快）"}}, ["topic"]),
-      lambda a, c: f"从新闻里找图：{a.get('topic', '')}", available=_ready)
+@tool("find_news_images", "网上找图：搜索同主题的网页（新闻、官网、文档、设计网站，国内外都可以），自动挑图并写说明，约 1–1.5 分钟。"
+      "一份 PPT 只调用一次。返回 asset_id 列表和每一步的统计，图源会在页面上标注。",
+      obj({"topic": {"type": "string", "description": "搜索主题，简短，保留产品名、版本号、项目名、地名这类专名（例如“DeepSeek-V4.1 Flash 评测”），不要堆网站名"},
+           "count": {"type": "integer", "description": "需要几张（= 还缺图的 photo / figure 页数），默认 6，最多 10"},
+           "allow_figures": {"type": "boolean", "description": "待配图的页面里有 figure（图表、对比表、界面截图）时设为 true：与主题直接相关的官方图表、对比表、产品截图也可以选"}},
+          ["topic"]),
+      lambda a, c: f"网上找图：{a.get('topic', '')}", available=_source_ready("web"))
 def find_news_images(ctx: ToolContext, args: dict):
     prev = earlier_news_images(ctx)
     if prev is not None:  # once per deck: a second round costs minutes and rarely finds better pictures
-        return {"images": [], "note": f"这份 PPT 已经找过一次新闻图片（{prev} 张），不再重复找；图不够的页面用其他版式或不配图"}
-    found = find_news(ctx.db, args["topic"], int(args.get("count") or 6), ctx.cancelled, bool(args.get("foreign")))
+        return {"images": [], "note": f"这份 PPT 已经找过一次网上的图片（{prev} 张），不再重复找；图不够的页面用其他版式或不配图"}
+    stats: dict = {}
+    found = find_news(ctx.db, args["topic"], int(args.get("count") or 6), ctx.cancelled, bool(args.get("allow_figures")),
+                      progress=lambda label: ctx.emit("tool_progress", {"name": "find_news_images", "label": label}), stats=stats)
+    st = {"pages_found": stats.get("pages", 0), "candidates": stats.get("candidates", 0), "picked": len(found),
+          "queries": stats.get("queries", []), "seconds": stats.get("seconds")}
     if not found:
-        return {"images": [], "note": "没有找到合适的图片，可以换个主题词再试，或改为不配图"}
-    return {"images": found}
+        why = "没有下载到可用的候选图（网页打不开或图太小）" if not st["candidates"] else f"下载到 {st['candidates']} 张候选图，都被排除了（无关、广告、logo、带水印等）"
+        return {"images": [], "stats": st, "note": f"没有找到合适的图片：搜到 {st['pages_found']} 个网页，{why}。缺图的页面换成不带图的版式"}
+    return {"images": found, "stats": st}

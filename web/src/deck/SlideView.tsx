@@ -1,5 +1,5 @@
 import * as React from 'react'
-import type { Slide, SlideElement } from '@/api/types'
+import type { Paragraph, Slide, SlideElement } from '@/api/types'
 import { cn } from '@/lib/utils'
 
 export const SLIDE_W = 1280
@@ -7,13 +7,32 @@ export const SLIDE_H = 720
 
 const JUSTIFY = { top: 'flex-start', middle: 'center', bottom: 'flex-end' } as const
 
-export function TextBody({ el }: { el: SlideElement }) {
+/** Paragraph-level overrides (v0.3.1 task doc 4.1 / 5.1). Plain paragraphs render exactly as before. */
+function paraStyle(p: Paragraph, i: number): React.CSSProperties | undefined {
+  const s: React.CSSProperties = {}
+  if (p.size !== undefined) s.fontSize = p.size
+  if (p.line_height !== undefined) s.lineHeight = p.line_height
+  if (p.color !== undefined) s.color = p.color
+  if (p.bold !== undefined) s.fontWeight = p.bold ? 700 : 400
+  if (p.font !== undefined) s.fontFamily = `'${p.font}'`
+  if (i > 0 && p.space_before !== undefined) s.marginTop = p.space_before
+  else if (i > 0 && p.bullet) s.marginTop = '0.5em'  // em = this paragraph's size
+  return Object.keys(s).length ? s : undefined
+}
+
+/** indexed: the canvas editor needs data-p / data-r to map edited nodes back to the original paragraphs and runs (5.3). */
+export function TextBody({ el, indexed }: { el: SlideElement; indexed?: boolean }) {
   const t = el.text!
   return (
     <>
       {t.paragraphs.map((p, i) => (
-        <p key={i} className={p.bullet ? 'bullet' : undefined} style={i > 0 && p.bullet ? { marginTop: '0.5em' } : undefined}>
-          {p.text || '\u200b'}
+        <p key={i} className={p.bullet ? 'bullet' : undefined} style={paraStyle(p, i)} data-p={indexed ? i : undefined}>
+          {p.runs?.length
+            ? p.runs.map((r, j) => (
+                <span key={j} data-r={indexed ? j : undefined}
+                  style={{ ...(r.bold !== undefined && { fontWeight: r.bold ? 700 : 400 }), ...(r.color !== undefined && { color: r.color }) }}>{r.text}</span>
+              ))
+            : p.text || '\u200b'}
         </p>
       ))}
     </>

@@ -74,4 +74,4 @@ def test_usage_summary(client, monkeypatch, fake_deepseek):
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     rows = mod.summarize(records(client), "conversation")
-    assert rows == [{"key": cid, "search": 2, "fetch": 1, "failed": 1, "billable": 2}]
+    assert rows == [{"key": cid, "search": 2, "fetch": 1, "failed": 1, "billable": 2, "own_fetch": 0}]

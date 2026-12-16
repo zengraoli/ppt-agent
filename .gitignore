@@ -19,3 +19,6 @@ kimi/
 
 # 浏览器端到端脚本只在本地使用，不进仓库
 e2e/
+
+# TypeScript 增量构建缓存
+*.tsbuildinfo

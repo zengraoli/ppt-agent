@@ -21,7 +21,9 @@ OUTLINE_SLIDE = obj({
     "title": {"type": "string", "description": "结论式标题：主题：结论，或一句完整的判断；不用问句和“概述/背景”这类空标题"},
     "layout": {"type": "string", "enum": LAYOUTS, "description": "建议版式"},
     "points": {"type": "array", "items": {"type": "string"}, "description": "内容页 3–5 条具体要点（带事实、数字、例子或对比）；封面、目录、章节页、结束页可以为空"},
-    "visual": {"type": "string", "description": "需要配图时写明配什么图"},
+    "visual": {"type": "string", "description": "配一张图有助于理解时，写明配什么图（不管选了哪种配图来源都写）"},
+    "visual_kind": {"type": "string", "enum": ["photo", "figure", "illustration"],
+                    "description": "photo 照片；figure 图表、对比表、界面截图、图纸；illustration 概念示意。写了 visual 就要填"},
 }, ["title"])
 
 OUTLINE = obj({
@@ -31,22 +33,80 @@ OUTLINE = obj({
     "storyline": {"type": "string", "description": "一句话主线"},
     "page_count": {"type": "integer"},
     "template_id": {"type": "string"},
-    "image_mode": {"type": "string", "enum": ["ai", "news", "none", "user"]},
+    "gen_mode": {"type": "string", "enum": ["template", "html"], "description": "生成方式，照状态块填"},
+    "style_brief": {"type": "string", "description": "一句话的风格建议：底色深浅、主色和气质"},
+    "image_sources": {"type": "array", "items": {"type": "string", "enum": ["user", "web", "ai"]},
+                      "description": "配图来源，可以多选：user 用户上传的图片，web 网上找图，ai AI 生成；空数组 = 不配图"},
     "sources": {"type": "array", "items": obj({"title": {"type": "string"}, "url": {"type": "string"}, "site_name": {"type": "string"}}, ["title"]),
                 "description": "出大纲时实际用到的来源（搜索或用户资料），最多 8 条"},
     "sections": {"type": "array", "items": obj({
         "title": {"type": "string", "description": "章节名；封面、目录、结束页所在的组可以留空"},
         "slides": {"type": "array", "items": OUTLINE_SLIDE},
     }, ["title", "slides"])},
-}, ["title", "audience", "goal", "storyline", "page_count", "template_id", "image_mode", "sections"])
+}, ["title", "audience", "goal", "storyline", "page_count", "template_id", "image_sources", "sections"])
+
+IMAGE_SOURCES = ("user", "web", "ai")
+MODE_SOURCES = {"user": ["user"], "news": ["web"], "ai": ["ai"], "none": []}  # before v0.3.1 round 7: one image_mode
+
+
+def outline_sources(o: dict) -> list[str] | None:
+    """image_sources of an outline; old outlines only have image_mode. None when neither is there."""
+    if isinstance(o.get("image_sources"), list):
+        return [s for s in IMAGE_SOURCES if s in o["image_sources"]]
+    if o.get("image_mode") in MODE_SOURCES:
+        return list(MODE_SOURCES[o["image_mode"]])
+    return None
+
+
+def conv_sources(value: str | None) -> list[str] | None:
+    """conversations.image_mode holds the sources comma separated ("" = no pictures); old rows hold one image_mode."""
+    if value is None:
+        return None
+    parts = [p.strip() for p in value.split(",") if p.strip()]
+    out: list[str] = []
+    for p in parts:
+        for s in MODE_SOURCES.get(p, [p] if p in IMAGE_SOURCES else []):
+            if s not in out:
+                out.append(s)
+    return [s for s in IMAGE_SOURCES if s in out]
+
+
+SOURCE_NAMES = {"user": "我上传的图片", "web": "网上找图", "ai": "AI 生成"}
+
+
+def sources_text(sources: list[str]) -> str:
+    return "、".join(SOURCE_NAMES[s] for s in sources) if sources else "不配图"
 
 
 def clean_outline(o: dict) -> dict:
-    """Drop unknown layouts; de-duplicate sources and keep at most 8."""
+    """Drop unknown layouts and an unknown gen_mode; de-duplicate sources and keep at most 8."""
+    if o.get("gen_mode") not in (None, "template", "html"):
+        o.pop("gen_mode", None)
+    src = outline_sources(o)
+    o.pop("image_mode", None)
+    if src is not None:
+        o["image_sources"] = src
+    else:
+        o.pop("image_sources", None)
+    # the model sometimes puts a slide straight into sections (no "slides"): move it into the section before it
+    secs = []
+    for sec in o.get("sections") or []:
+        if not isinstance(sec, dict):
+            continue
+        if isinstance(sec.get("slides"), list):
+            secs.append(sec)
+        elif sec.get("title") or sec.get("layout") or sec.get("points"):
+            if not secs:
+                secs.append({"title": "", "slides": []})
+            secs[-1]["slides"].append(sec)
+    if "sections" in o:
+        o["sections"] = secs
     for sec in o.get("sections") or []:
         for sl in sec.get("slides") or []:
             if sl.get("layout") not in LAYOUTS:
                 sl.pop("layout", None)
+            if sl.get("visual_kind") not in (None, "photo", "figure", "illustration") or not sl.get("visual"):
+                sl.pop("visual_kind", None)
     seen, srcs = set(), []
     for src in o.get("sources") or []:
         if not isinstance(src, dict) or not (src.get("title") or src.get("url")):
@@ -102,9 +162,12 @@ def propose_outline(ctx: ToolContext, args: dict):
     o = clean_outline(args["outline"])
     if not o.get("template_id") or (o["template_id"] != tpl.PLAIN_ID and tpl.template_dir(o["template_id"]) is None):
         o["template_id"] = ctx.conv.template_id or tpl.PLAIN_ID
+    o["gen_mode"] = o.get("gen_mode") or ctx.conv.gen_mode or "template"
     o["has_user_images"] = bool(user_images(ctx))
-    if o["has_user_images"] and not o.get("image_mode"):
-        o["image_mode"] = "user"
+    if "image_sources" not in o:  # the agent left it out: uploaded pictures by default, otherwise none
+        o["image_sources"] = ["user"] if o["has_user_images"] else []
+    if not o["has_user_images"]:
+        o["image_sources"] = [s for s in o["image_sources"] if s != "user"]
     o["page_count"] = sum(len(s.get("slides", [])) for s in o.get("sections", []))
     m = add_message(ctx.db, ctx.conv.id, "assistant", "outline", {"outline": o})
     ctx.conv.stage = "outline"

@@ -27,11 +27,12 @@ class FakeClient:
         step = self.steps.pop(0)
         events = []
         output = []
-        if isinstance(step, str):
-            events.append(NS(type="response.output_text.delta", delta=step))
-            output.append(NS(type="message", model_dump=lambda **k: {}))
-        else:
-            output = step
+        for item in [step] if isinstance(step, str) else step:  # a step: text reply, or output items (text allowed in between)
+            if isinstance(item, str):
+                events.append(NS(type="response.output_text.delta", delta=item))
+                output.append(NS(type="message", model_dump=lambda **k: {}))
+            else:
+                output.append(item)
         events.append(NS(type="response.completed", response=NS(output=output, usage=NS(input_tokens=1000))))
         return FakeStream(events)
 
@@ -134,7 +135,8 @@ def test_write_slides_rejects_invalid(client, monkeypatch):
     c.outline_json = json.dumps(OUTLINE)
     s.commit()
     s.close()
-    bad = [{"layout": "bullets", "title": "这是一个特别特别特别特别特别特别特别特别特别特别长的标题超过三十四个字", "points": ["a"], "notes": "n"}]
+    # a too-long title is only listed since round 8 (test_round8); a too-long point is still a hard problem
+    bad = [{"layout": "bullets", "title": "标题", "points": ["这一条要点写得特别长" * 10], "notes": "n"}]
     ev, fake = run(client, monkeypatch, [[call("write_slides", {"slides": bad}, "c1")], "好的我缩短。"], cid, {"text": "生成"})
     out = json.loads(fake.requests[1]["input"][-1]["output"])
     assert "error" in out and out["problems"][0]["page"] == 1
@@ -288,3 +290,73 @@ def test_prompt_limits_lead_and_takeaway():
     from app.agent.prompts import SYSTEM
     assert "lead 和 takeaway 不要每页都加" in SYSTEM and "最多用在一半的内容页" in SYSTEM
     assert "内容页每页 200–300 字" in SYSTEM and "把省下的字数写进正文" in SYSTEM
+
+
+def reasoning(rid):
+    d = {"type": "reasoning", "id": rid, "summary": [], "content": [{"type": "reasoning_text", "text": f"想法 {rid}"}]}
+    return NS(**d, model_dump=lambda **kw: dict(d))
+
+
+def turn_shape(req):
+    """This turn's items after the last user message, as short tags: r1 / call:c1 / out:c1 / text."""
+    inp = req["input"]
+    last_user = max(i for i, it in enumerate(inp) if it.get("role") == "user")
+    tags = []
+    for it in inp[last_user + 1:]:
+        t = it.get("type")
+        tags.append(it["id"] if t == "reasoning" else f"call:{it['call_id']}" if t == "function_call"
+                    else f"out:{it['call_id']}" if t == "function_call_output" else "text")
+    return tags
+
+
+def test_parallel_calls_sent_back_grouped(client, monkeypatch):
+    """DeepSeek (thinking mode) rejects call, output, call, output after one step with parallel calls."""
+    cid = client.post("/api/conversations", json={}).json()["id"]
+    steps = [[reasoning("r1"), call("list_templates", {}, "c1"), call("list_templates", {}, "c2")], "好的"]
+    ev, fake = run(client, monkeypatch, steps, cid, {"text": "做个大熊猫的PPT"})
+    assert ev[-1][0] == "done"
+    assert turn_shape(fake.requests[1]) == ["r1", "call:c1", "call:c2", "out:c1", "out:c2"]
+
+
+def test_sequential_steps_not_merged(client, monkeypatch):
+    cid = client.post("/api/conversations", json={}).json()["id"]
+    steps = [[reasoning("r1"), call("list_templates", {}, "c1")], [reasoning("r2"), call("list_templates", {}, "c2")], "好的"]
+    ev, fake = run(client, monkeypatch, steps, cid, {"text": "做个大熊猫的PPT"})
+    assert ev[-1][0] == "done"
+    assert turn_shape(fake.requests[2]) == ["r1", "call:c1", "out:c1", "r2", "call:c2", "out:c2"]
+
+
+def test_cancelled_call_without_result_dropped(client, monkeypatch):
+    from app.agent import loop, tools as tools_mod
+    cid = client.post("/api/conversations", json={}).json()["id"]
+    original = tools_mod.REGISTRY["list_templates"].fn
+
+    def cancel_then_list(ctx, args):
+        loop.cancel_run(ctx.conv.id)  # the user presses stop while the first of two parallel calls runs
+        return original(ctx, args)
+
+    monkeypatch.setattr(tools_mod.REGISTRY["list_templates"], "fn", cancel_then_list)
+    run(client, monkeypatch, [[reasoning("r1"), call("list_templates", {}, "c1"), call("list_templates", {}, "c2")]], cid, {"text": "做个大熊猫的PPT"})
+    monkeypatch.setattr(tools_mod.REGISTRY["list_templates"], "fn", original)
+    ev, fake = run(client, monkeypatch, ["好的"], cid, {"text": "继续"})
+    ids = [it.get("call_id") for it in fake.requests[0]["input"] if it.get("type") in ("function_call", "function_call_output")]
+    assert ids == ["c1", "c1"]  # c2 never ran: its stored call has no output and is not sent
+
+
+def test_text_before_parallel_calls_keeps_reasoning_first(client, monkeypatch):
+    """DeepSeek rejects text, reasoning, calls: the step's reasoning must precede its first output (here the text)."""
+    cid = client.post("/api/conversations", json={}).json()["id"]
+    steps = [[reasoning("r1"), "我先看看模板库。", call("list_templates", {}, "c1"), call("list_templates", {}, "c2")], "好的"]
+    ev, fake = run(client, monkeypatch, steps, cid, {"text": "做个大熊猫的PPT"})
+    assert ev[-1][0] == "done"
+    assert turn_shape(fake.requests[1]) == ["r1", "text", "call:c1", "call:c2", "out:c1", "out:c2"]
+
+
+def test_text_in_second_step_only(client, monkeypatch):
+    cid = client.post("/api/conversations", json={}).json()["id"]
+    steps = [[reasoning("r1"), call("list_templates", {}, "c1"), call("list_templates", {}, "c2")],
+             [reasoning("r2"), "再看一次。", call("list_templates", {}, "c3")], "好的"]
+    ev, fake = run(client, monkeypatch, steps, cid, {"text": "做个大熊猫的PPT"})
+    assert ev[-1][0] == "done"
+    assert turn_shape(fake.requests[1]) == ["r1", "call:c1", "call:c2", "out:c1", "out:c2"]
+    assert turn_shape(fake.requests[2]) == ["r1", "call:c1", "call:c2", "out:c1", "out:c2", "r2", "text", "call:c3", "out:c3"]

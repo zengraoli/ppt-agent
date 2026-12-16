@@ -1,7 +1,8 @@
-import { ChevronDown, ExternalLink, Globe, Minus, Pencil, Plus, Sparkles, Trash2, Upload, X } from 'lucide-react'
+import { Check, ChevronDown, ExternalLink, Globe, LayoutTemplate, Minus, Pencil, Plus, Sparkles, Trash2, Upload, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { api } from '@/api/client'
-import type { LayoutName, Outline, TemplateInfo } from '@/api/types'
+import type { LayoutName, Outline, OutlineSlide, PictureSource, TemplateInfo } from '@/api/types'
+import { GenModeGuide, HelpButton } from '@/components/GenModeGuide'
 import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, Popover, PopoverContent, PopoverTrigger } from '@/components/ui/overlay'
 import { FRAME_LAYOUTS, LAYOUT_ZH, OUTLINE_LAYOUTS } from '@/deck/layouts'
@@ -9,11 +10,24 @@ import { cn } from '@/lib/utils'
 import { useChat } from '@/store/chat'
 import { TemplateThumb } from '@/templates/TemplateThumb'
 
-const MODES = [
+const SOURCES: { value: PictureSource; label: string; icon: typeof Globe }[] = [
+  { value: 'user', label: '我上传的图片', icon: Upload },
+  { value: 'web', label: '网上找图', icon: Globe },
   { value: 'ai', label: 'AI 生成', icon: Sparkles },
-  { value: 'news', label: '从相关新闻里找图', icon: Globe },
-  { value: 'none', label: '不配图', icon: X },
 ]
+const MODE_SOURCES: Record<string, PictureSource[]> = { user: ['user'], news: ['web'], ai: ['ai'], none: [] }
+
+/** image_sources of an outline; old outlines only have image_mode (v0.3.1 round 7). */
+export function outlineSources(o: Outline): PictureSource[] {
+  if (Array.isArray(o.image_sources)) return SOURCES.map((s) => s.value).filter((v) => o.image_sources!.includes(v))
+  if (o.image_mode && o.image_mode in MODE_SOURCES) return [...MODE_SOURCES[o.image_mode]]
+  return o.has_user_images ? ['user'] : []
+}
+
+const GEN_MODES = [
+  { value: 'template', label: '模板', icon: LayoutTemplate },
+  { value: 'html', label: 'HTML 自由设计', icon: Sparkles },
+] as const
 
 function EditableText({ value, onChange, className, disabled, placeholder, startEditing, allowEmpty }: {
   value: string; onChange: (v: string) => void; className?: string; disabled?: boolean; placeholder?: string; startEditing?: boolean; allowEmpty?: boolean
@@ -56,10 +70,18 @@ function MetaField({ label, value, active, onChange }: { label: string; value?: 
 }
 
 export function OutlineCard({ initial, active }: { initial: Outline; active: boolean }) {
-  const [o, setO] = useState<Outline>(() => structuredClone(initial))
+  // old or malformed outlines: a section without slides counts as one slide (the backend normalises new ones, clean_outline)
+  const [o, setO] = useState<Outline>(() => {
+    const d = structuredClone(initial)
+    d.sections = (d.sections ?? []).map((s) => (Array.isArray(s.slides) ? s : { title: '', slides: [s as unknown as OutlineSlide] }))
+    d.image_sources = outlineSources(d)
+    delete d.image_mode
+    return d
+  })
   const [templates, setTemplates] = useState<TemplateInfo[]>([])
   const [editingTitle, setEditingTitle] = useState(false)
   const [newPoint, setNewPoint] = useState<string | null>(null)
+  const [guide, setGuide] = useState(false)
   const send = useChat((s) => s.send)
   useEffect(() => { api.listTemplates().then(setTemplates).catch(() => undefined) }, [])
 
@@ -67,11 +89,17 @@ export function OutlineCard({ initial, active }: { initial: Outline; active: boo
   const pageCount = o.page_count ?? total
   const tpl = templates.find((t) => t.id === o.template_id) ?? templates[0]
   const update = (fn: (d: Outline) => void) => setO((prev) => { const d = structuredClone(prev); fn(d); return d })
-  const modes = o.has_user_images ? [{ value: 'user', label: '用我上传的图片', icon: Upload }, ...MODES] : MODES
+  const genMode = o.gen_mode ?? 'template'
+  const sources = o.image_sources ?? []
+  const shownSources = SOURCES.filter((s) => s.value !== 'user' || o.has_user_images)
+  const toggleSource = (v: PictureSource) => update((d) => {
+    const cur = d.image_sources ?? []
+    d.image_sources = SOURCES.map((s) => s.value).filter((x) => (x === v ? !cur.includes(v) : cur.includes(x)))
+  })
   let n = 0
 
   const approve = () => {
-    const outline = { ...o, page_count: pageCount, template_id: o.template_id ?? tpl?.id, image_mode: o.image_mode ?? 'ai' }
+    const outline = { ...o, page_count: pageCount, template_id: o.template_id ?? tpl?.id, image_sources: sources, gen_mode: genMode }
     send({ outline_approval: outline }, { kind: 'outline_approval', content: { outline } })
   }
 
@@ -99,7 +127,31 @@ export function OutlineCard({ initial, active }: { initial: Outline; active: boo
               <button disabled={!active} onClick={() => update((d) => { d.page_count = Math.min(40, pageCount + 1) })} className="px-2 text-graphite cursor-pointer"><Plus size={13} /></button>
             </div>
           </div>
-          <div className="flex items-center gap-3">
+        </div>
+        <div className="mt-3 flex flex-wrap items-center gap-3 text-[13px]">
+          <span className="text-graphite">生成方式</span>
+          <div data-testid="gen-mode" className="inline-flex min-w-0 max-w-full flex-wrap gap-0.5 rounded-lg border border-line bg-paper p-0.5">
+            {GEN_MODES.map((m) => (
+              <button key={m.value} disabled={!active} data-value={m.value} aria-pressed={genMode === m.value} onClick={() => update((d) => { d.gen_mode = m.value })}
+                className={cn('inline-flex h-7 items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 cursor-pointer disabled:cursor-default', genMode === m.value ? 'bg-primary text-on-primary' : 'hover:bg-chalk')}>
+                <m.icon size={13} /> {m.label}
+              </button>
+            ))}
+          </div>
+          <HelpButton testId="gen-mode-help" onClick={() => setGuide(true)} />
+        </div>
+        <div className="mt-3 flex flex-wrap items-center gap-x-8 gap-y-3 text-[13px]">
+          {genMode === 'html' ? (
+            <div data-testid="style-row" className="flex min-w-0 flex-1 flex-col gap-1">
+              <div className="flex min-w-0 items-baseline gap-3">
+                <span className="shrink-0 text-graphite">风格</span>
+                <EditableText className="min-w-0 flex-1" value={o.style_brief ?? ''} placeholder="留空由模型决定" allowEmpty disabled={!active}
+                  onChange={(v) => update((d) => { d.style_brief = v })} />
+              </div>
+              <span className="text-xs text-mist">由模型逐页设计，大约多等 1–2 分钟；排不好的页面会自动改用固定版式。</span>
+            </div>
+          ) : (
+          <div data-testid="template-row" className="flex items-center gap-3">
             <span className="text-graphite">模板</span>
             {tpl && <TemplateThumb t={tpl} width={64} label="" />}
             <span className="font-medium">{tpl?.name ?? '纯色简约'}</span>
@@ -117,21 +169,29 @@ export function OutlineCard({ initial, active }: { initial: Outline; active: boo
               </Popover>
             )}
           </div>
+          )}
         </div>
         <div className="mt-3 flex flex-wrap items-center gap-3 text-[13px]">
           <span className="text-graphite">配图</span>
-          <div className="inline-flex rounded-lg border border-line bg-paper p-0.5">
-            {modes.map((m) => (
-              <button key={m.value} disabled={!active} onClick={() => update((d) => { d.image_mode = m.value })}
-                className={cn('inline-flex h-7 items-center gap-1.5 rounded-md px-2.5 cursor-pointer', (o.image_mode ?? 'ai') === m.value ? 'bg-primary text-on-primary' : 'hover:bg-chalk')}>
-                <m.icon size={13} /> {m.label}
-              </button>
-            ))}
+          <div data-testid="image-sources" className="inline-flex min-w-0 max-w-full flex-wrap gap-0.5 rounded-lg border border-line bg-paper p-0.5">
+            {shownSources.map((m) => {
+              const on = sources.includes(m.value)
+              return (
+                <button key={m.value} disabled={!active} data-value={m.value} aria-pressed={on} onClick={() => toggleSource(m.value)}
+                  className={cn('inline-flex h-7 items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 cursor-pointer disabled:cursor-default', on ? 'bg-primary text-on-primary' : 'hover:bg-chalk')}>
+                  {on ? <Check size={13} /> : <m.icon size={13} />} {m.label}
+                </button>
+              )
+            })}
           </div>
-          {(o.image_mode ?? 'ai') === 'news'
-            ? <span data-testid="news-hint" className="text-xs text-mist">从国内新闻和设计网站找图，大约 1 分钟，适合新闻、时事和设计案例类主题。</span>
-            : !o.has_user_images && <span className="text-xs text-mist">你没有上传图片，所以需要选一种。</span>}
+          {!sources.length && <span data-testid="no-images" className="whitespace-nowrap text-xs text-graphite">不配图</span>}
         </div>
+        {(sources.includes('web') || sources.includes('ai')) && (
+          <div className="mt-1.5 space-y-0.5 pl-[39px] text-xs text-mist">
+            {sources.includes('web') && <div data-testid="web-hint">网上找图：大约 1–1.5 分钟，图下会标注来源；官方图表、对比表也会用上。</div>}
+            {sources.includes('ai') && <div data-testid="ai-hint">AI 生成：给示意类的页面画图，每份最多 4 张。</div>}
+          </div>
+        )}
       </div>
       <div className="px-5 py-3">
         {o.sections.map((sec, si) => (
@@ -207,6 +267,7 @@ export function OutlineCard({ initial, active }: { initial: Outline; active: boo
           <Button onClick={approve}>确认并生成</Button>
         </div>
       )}
+      <GenModeGuide open={guide} onOpenChange={setGuide} />
     </div>
   )
 }

@@ -53,14 +53,30 @@ SLIDE_CONTENT_SCHEMA = {
         "image_side": {"type": "string", "enum": ["left", "right"]},
         "caption": {"type": "string"},
         "notes": {"type": "string", "description": "演讲备注，80–200 字"},
+        "design": {"type": "string", "description": "只在 HTML 自由设计时用：给版面设计的一句排版提示，≤ 80 字，可以不写"},
     },
     "required": ["layout", "notes"],
 }
 
 
-def _len(errs: list, what: str, v: str | None, limit: int) -> None:
+class TooLong(str):
+    """A short field (title, caption, header, item title ...) over its limit: write_slides saves the page anyway and lists
+    it for the agent to fix with update_slide (v0.3.1 round 8). Still a str, so callers that join messages keep working."""
+
+
+SHORT_TOP = ("title", "subtitle", "caption", "source")  # top-level fields that count as short
+SHORT_LIMIT = 16  # nested fields with a limit up to this are short (titles, labels, headers, first column, values)
+
+
+def _len(errs: list, what: str, v: str | None, limit: int, short: bool | None = None) -> None:
     if v and len(v) > math.floor(limit * SOFT):
-        errs.append(f"{what}有 {len(v)} 字，超过上限 {limit} 字太多")
+        msg = f"{what}有 {len(v)} 字，超过上限 {limit} 字太多"
+        errs.append(TooLong(msg) if (short if short is not None else limit <= SHORT_LIMIT) else msg)
+
+
+def split_problems(errs: list[str]) -> tuple[list[str], list[str]]:
+    """(hard problems that reject the page, short fields that are only too long)."""
+    return [e for e in errs if not isinstance(e, TooLong)], [e for e in errs if isinstance(e, TooLong)]
 
 
 def _count(errs: list, what: str, n: int, lo: int, hi: int) -> None:
@@ -76,7 +92,7 @@ def validate(c: dict, images: set[str] | None = None) -> list[str]:
     if lay not in LAYOUTS:
         return [f"layout 必须是 {LAYOUTS} 之一"]
     for key, limit in LIMITS.items():
-        _len(errs, key, c.get(key), limit)
+        _len(errs, key, c.get(key), limit, short=key in SHORT_TOP)
     pts = c.get("points") or []
     if lay in MAX_POINTS and len(pts) > MAX_POINTS[lay]:
         errs.append(f"{lay} 最多 {MAX_POINTS[lay]} 条 points，现在 {len(pts)} 条")

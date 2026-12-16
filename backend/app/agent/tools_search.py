@@ -2,7 +2,8 @@
 from urllib.parse import urlparse
 
 from ..models import File
-from ..services import deepseek
+from ..errors import UserFacingError
+from ..services import deepseek, webfetch
 from ..services.files import read_text
 from .tools import ToolContext, obj, tool
 
@@ -23,9 +24,21 @@ def web_search(ctx: ToolContext, args: dict):
       obj({"url": {"type": "string"}}, ["url"]),
       lambda a, c: f"读取网页：{urlparse(a.get('url', '')).netloc or a.get('url', '')}")
 def web_fetch(ctx: ToolContext, args: dict):
-    page = deepseek.fetch(args["url"])
+    """DeepSeek's fetch first; when it fails (or returns nothing) read the page ourselves: direct, then the proxy."""
+    via, first = "deepseek", None
+    try:
+        page = deepseek.fetch(args["url"])
+        if not (page.get("content") or "").strip():
+            raise UserFacingError("搜索服务没有返回正文", "empty")
+    except UserFacingError as e:
+        first = e.message
+        try:
+            page = webfetch.fetch_page(args["url"])
+        except UserFacingError as e2:
+            raise UserFacingError(f"读取网页失败。搜索服务：{first}；自己读取：{e2.message}", e2.code, e2.retryable) from None
+        via = page["via"]
     content = page.get("content") or ""
-    out = {"title": page.get("title"), "url": args["url"], "content": content[:FETCH_LIMIT]}
+    out = {"title": page.get("title"), "url": args["url"], "content": content[:FETCH_LIMIT], "via": via}
     if len(content) > FETCH_LIMIT:
         out["note"] = f"正文共 {len(content)} 字，只返回前 {FETCH_LIMIT} 字"
     return out

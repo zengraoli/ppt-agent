@@ -102,6 +102,13 @@ def make_ctx(template: dict, theme: dict, kind: str, images: dict | None, sectio
 
 def layout_slide(content: dict, template: dict, theme: dict, images: dict | None = None, section_index: int = 1,
                  slide_id: str | None = None, page_index: int | None = None) -> dict:
+    return _layout(content, template, theme, images, section_index, slide_id, page_index)
+
+
+def _layout(content: dict, template: dict, theme: dict, images: dict | None, section_index: int, slide_id: str | None,
+            page_index: int | None, module=None) -> dict:
+    """layout_slide() body. module replaces the layout module (free_frame()'s placeholder); kind, page number and the
+    corner-art handling still follow the content's layout."""
     lay = content.get("layout", "bullets")
     if lay not in LAYOUT_MODULES:
         lay = "bullets"
@@ -114,7 +121,7 @@ def layout_slide(content: dict, template: dict, theme: dict, images: dict | None
     def run(cut: dict | None = None) -> Ctx:
         c = make_ctx(template, theme, kind, images, section_index, pi)
         c.cut = cut or {}
-        LAYOUT_MODULES[lay].layout(c, content)
+        (module or LAYOUT_MODULES[lay]).layout(c, content)
         return c
 
     ctx = run()
@@ -182,3 +189,60 @@ def layout_deck(contents: list[dict], template: dict, theme: dict, images: dict,
     idx = section_indices(contents)
     slides = [layout_slide(c, template, theme, images, idx[i], page_index=i + 1) for i, c in enumerate(contents)]
     return {"id": deck_id or uuid.uuid4().hex[:16], "title": title, "template_id": template["id"], "theme": theme, "slides": slides}
+
+
+# ------------------------------------------------------------------------------------------------- HTML free design (v0.3.1)
+FULL_LAYOUTS = ("cover", "toc", "section", "end", "statement")
+FREE_BODY = "free_body"
+
+
+class _FreeBody:
+    """Placeholder layout: the system frame of a content page plus one element filling the body (read back by free_frame)."""
+
+    @staticmethod
+    def layout(ctx: Ctx, content: dict) -> None:
+        from .layouts.base import page_frame
+        b = page_frame(ctx, content)
+        ctx.elements.append({"id": "free-body", "type": "shape", "role": FREE_BODY, "x": b.x, "y": b.y, "w": b.w, "h": b.h,
+                             "shape": {"kind": "rect", "fill": None}})
+
+
+def free_frame(content: dict, template: dict, theme: dict, images: dict | None, section_index: int, page_index: int) -> dict | None:
+    """System elements, design area and colours / fonts for one model-designed page (task doc 8.3), or None when the page
+    is not designed (big_image, or a content page whose body is smaller than 480 x 220)."""
+    import math
+    lay = content.get("layout", "bullets")
+    if lay == "big_image" or lay not in LAYOUT_MODULES:
+        return None
+    full = lay in FULL_LAYOUTS
+    kind = PAGE_KIND.get(lay, "content")
+    if full:
+        body = {"x": 0, "y": 0, "w": W, "h": H}
+        frame: list[dict] = []
+        bgc = background_color(template, kind)
+    else:
+        s = _layout(content, template, theme, images, section_index, None, page_index, module=_FreeBody)
+        ph = next(e for e in s["elements"] if e.get("role") == FREE_BODY)
+        x0, y0 = math.ceil(ph["x"]), math.ceil(ph["y"])
+        body = {"x": x0, "y": y0, "w": math.floor(ph["x"] + ph["w"]) - x0, "h": math.floor(ph["y"] + ph["h"]) - y0}
+        if body["w"] < 480 or body["h"] < 220:
+            return None
+        frame = [e for e in s["elements"] if e.get("role") != FREE_BODY]
+        bgc = s["background"]["color"]
+    ctx = make_ctx(template, theme, kind, images, section_index, None if full else page_index)
+    from .free import font_list
+    spec = {"dark": ctx.dark, "bg": ctx.bg, "text": ctx.text, "muted": ctx.muted, "accents": ctx.accents,
+            "card_fill": ctx.card, "card_stroke": ctx.card_stroke, "band_fill": ctx.band, "band_text": ctx.band_text,
+            "callout_fill": ctx.callout, "rule": ctx.rule, "card_radius": ctx.card_radius,
+            "title_font": ctx.title_font, "body_font": ctx.body_font, "can_bold": [f["family"] for f in font_list() if f["bold"]]}
+    bk = bg_kind(template, kind)
+    return {"kind": "full" if full else "content", "background": {"image": bg_url(template, bk), "color": bgc},
+            "frame": frame, "body": body, "spec": spec}
+
+
+def compose_free(frame: dict, body_elements: list[dict], content: dict, slide_id: str | None = None) -> dict:
+    """One model-designed page, same structure as layout_slide()'s result plus free.body (task doc 8.3)."""
+    import copy
+    return {"id": slide_id or uuid.uuid4().hex[:10], "layout": content.get("layout", "bullets"), "content": content,
+            "background": dict(frame["background"]), "elements": copy.deepcopy(frame["frame"]) + copy.deepcopy(body_elements),
+            "notes": content.get("notes", ""), "overflow": False, "free": {"body": dict(frame["body"])}}

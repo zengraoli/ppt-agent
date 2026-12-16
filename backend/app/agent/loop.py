@@ -46,7 +46,9 @@ def _save_user(db, conv: Conversation, body: dict) -> tuple[int, list[dict]]:
     """Persist the user's input. Returns (first seq of this turn, images to attach this turn)."""
     images: list[dict] = []
     first = None
-    if body.get("template_id"):
+    if body.get("gen_mode") in ("template", "html"):  # chosen on the home page (v0.3.1 task doc 10.1)
+        conv.gen_mode = body["gen_mode"]
+    if body.get("template_id") and conv.gen_mode != "html":
         conv.template_id = body["template_id"]
     if body.get("retry"):
         from sqlalchemy import func, select
@@ -64,7 +66,14 @@ def _save_user(db, conv: Conversation, body: dict) -> tuple[int, list[dict]]:
         m = add_message(db, conv.id, "user", "outline_approval", {"outline": outline, "text": body.get("text") or ""})
         conv.outline_json = json.dumps(outline, ensure_ascii=False)
         conv.template_id = outline.get("template_id") or conv.template_id
-        conv.image_mode = outline.get("image_mode") or conv.image_mode
+        if outline.get("gen_mode") in ("template", "html"):  # the user may have switched it on the outline card
+            conv.gen_mode = outline["gen_mode"]
+        if conv.gen_mode == "html":
+            conv.template_id = None
+        from .tools_flow import outline_sources
+        src = outline_sources(outline)  # the sources picked on the card (old outlines: image_mode)
+        if src is not None:
+            conv.image_mode = ",".join(src)
         conv.stage = "generating"
         if outline.get("title") and _auto_title(db, conv):
             conv.title = outline["title"].strip()[:40]
@@ -212,6 +221,10 @@ def _run_turn(conv_id: str, body: dict) -> Iterator[str]:
             if not calls:
                 break
             extra.extend(o.model_dump(exclude_none=True, exclude={"status"}) for o in resp.output if o.type in ("reasoning", "function_call"))
+            # store the whole step's calls before their results, so this turn is sent back as reasoning, calls, outputs
+            # (DeepSeek's thinking mode rejects call, output, call, output); a cancelled call without output is dropped later
+            for call in calls:
+                add_message(db, conv.id, "assistant", "tool_call", {"call_id": call.call_id, "name": call.name, "arguments": call.arguments})
             for call in calls:
                 if run.cancel.is_set():
                     break
@@ -252,7 +265,9 @@ def _add_usage(total: dict, u) -> None:
 
 
 def _merge_turn_items(inp: list[dict], extra: list[dict]) -> list[dict]:
-    """Insert this turn's encrypted reasoning items right before the function_call they preceded."""
+    """Insert this turn's reasoning items before the first output of the step they belong to: the step's text if it has
+    one (stored right before its calls; a text-only step ends the turn), otherwise its first function_call.
+    DeepSeek's thinking mode rejects text, reasoning, calls."""
     before: dict[str, list[dict]] = {}
     pending: list[dict] = []
     for it in extra:
@@ -264,7 +279,11 @@ def _merge_turn_items(inp: list[dict], extra: list[dict]) -> list[dict]:
     out = []
     for it in inp:
         if it.get("type") == "function_call" and it.get("call_id") in before:
-            out.extend(before.pop(it["call_id"]))
+            rs = before.pop(it["call_id"])
+            if out and out[-1].get("role") == "assistant":
+                out[-1:-1] = rs
+            else:
+                out.extend(rs)
         out.append(it)
     return out
 
@@ -276,7 +295,6 @@ def _run_tool(ctx, call, events: queue.Queue, extra: list[dict]) -> Iterator[str
     except json.JSONDecodeError:
         args = {}
     label = t.label(args, ctx) if t else call.name
-    add_message(ctx.db, ctx.conv.id, "assistant", "tool_call", {"call_id": call.call_id, "name": call.name, "arguments": call.arguments})
     yield sse("tool_start", {"name": call.name, "label": label})
     result: dict = {}
 

@@ -14,8 +14,13 @@ class Settings(BaseSettings):
     openai_image_model: str = "gpt-image-2.6-sunburst"
     openai_image_model_fast: str = "gpt-image-2.6-flare"
     openai_proxy_url: str = ""
+    web_fetch_proxy: str = ""  # our own page fetches: empty = OPENAI_PROXY_URL, off = direct only
     openai_reasoning_effort: str = "low"
     openai_reasoning_effort_plan: str = "medium"  # intake / clarify / outline / generating
+    openai_reasoning_effort_design: str = "medium"  # HTML free design: style call and page design calls (v0.3.1)
+    free_design_workers: int = 4
+    free_design_timeout: int = 90   # seconds per design / style call
+    free_design_budget: int = 300   # seconds for all pages of one tool call
     image_quality: str = "medium"
     image_quality_fast: str = "low"
     deepseek_api_key: str = ""

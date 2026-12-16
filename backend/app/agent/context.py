@@ -47,18 +47,25 @@ def state_block(db: Session, conv: Conversation) -> str:
     outline = Conversation.loads(conv.outline_json)
     if outline:
         parts.append("已确认的大纲：" + json.dumps(outline, ensure_ascii=False))
-    if conv.template_id:
+    deck = deck_json(db, conv.deck_id)
+    mode = (deck or {}).get("gen_mode") or conv.gen_mode or "template"
+    parts.append("生成方式：" + ("HTML 自由设计（不使用模板）" if mode == "html" else "模板"))
+    if mode == "html":
+        if deck and (deck.get("style") or {}).get("brief"):
+            parts.append(f"风格：{deck['style']['brief']}")
+    elif conv.template_id:
         t = load_template(conv.template_id)
         parts.append(f"模板：{t['name']}（template_id={t['id']}）")
-    if conv.image_mode:
-        parts.append(f"配图方式：{ {'ai': 'AI 生成', 'news': '从相关新闻里找图', 'none': '不配图', 'user': '用用户上传的图片'}.get(conv.image_mode, conv.image_mode)}")
-    deck = deck_json(db, conv.deck_id)
+    from .tools_flow import conv_sources, sources_text
+    src = conv_sources(conv.image_mode)
+    if src is not None:
+        parts.append(f"配图来源：{sources_text(src)}（image_sources={json.dumps(src)}）")
     if deck:
         lines = []
         for i, s in enumerate(deck["slides"], 1):
             title = (s.get("content") or {}).get("title") or next(
                 (e["text"]["paragraphs"][0]["text"] for e in s["elements"] if e.get("role") == "title" and e.get("text")), "")
-            lines.append(f"  {i}. slide_id={s['id']} 版式={s['layout']} 标题={title}")
+            lines.append(f"  {i}. slide_id={s['id']} 版式={s['layout']}{'（模型设计）' if s.get('free') else ''} 标题={title}")
         parts.append(f"当前 PPT（deck_id={deck['id']}，共 {len(deck['slides'])} 页）：\n" + "\n".join(lines))
     files = file_lines(db, conv.id)
     if files:

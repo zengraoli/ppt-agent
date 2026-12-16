@@ -4,6 +4,7 @@ import { api } from '@/api/client'
 import type { UploadedFile } from '@/api/types'
 import { useChat } from '@/store/chat'
 import { ACCEPT } from '@/pages/Home'
+import { pastedFiles } from '@/lib/paste'
 import { FileChip } from './FileChip'
 
 export function Composer() {
@@ -28,10 +29,13 @@ export function Composer() {
     if (el) { el.style.height = 'auto'; el.style.height = Math.min(160, el.scrollHeight) + 'px' }
   }, [text])
 
-  const upload = async (list: FileList | null) => {
+  const upload = async (list: FileList | File[] | null) => {
     if (!list || !convId) return
     setErr(null)
-    for (const f of [...list]) {
+    const picked = [...list]
+    const bad = picked.filter((f) => /\.(doc|ppt|xls)$/i.test(f.name))  // same check as the home page
+    if (bad.length) setErr(`不支持老格式：${bad.map((f) => f.name).join('、')}。请另存为 .docx / .pptx / .xlsx 后再上传。`)
+    for (const f of picked.filter((x) => !bad.includes(x))) {
       try { const u = await api.uploadFile(convId, f); setFiles((p) => [...p, u]) } catch (e) { setErr((e as Error).message) }
     }
   }
@@ -53,6 +57,7 @@ export function Composer() {
       {err && <div className="mb-1 text-xs text-laser">{err}</div>}
       <div className="flex items-end gap-2">
         <textarea ref={area} rows={1} value={text} onChange={(e) => setText(e.target.value)} placeholder="告诉 agent 下一步要做什么"
+          onPaste={(e) => { const fs = pastedFiles(e.clipboardData); if (fs) { e.preventDefault(); upload(fs) } }}
           onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); submit() } }}
           className="max-h-40 min-h-[34px] flex-1 resize-none bg-transparent py-1.5 text-sm outline-none placeholder:text-mist" />
         <button title="上传文件" onClick={() => input.current?.click()} className="mb-1 p-1.5 text-graphite hover:text-ink cursor-pointer"><Paperclip size={18} /></button>

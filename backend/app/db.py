@@ -31,7 +31,23 @@ def init_db(url: str | None = None) -> None:
 
     from . import models  # noqa: F401
     Base.metadata.create_all(_engine)
+    _add_missing_columns(_engine)
     _SessionLocal = sessionmaker(_engine, expire_on_commit=False)
+
+
+# columns added after the first release; create_all() does not alter existing tables (v0.3.1 task doc 10.1)
+ADDED_COLUMNS = {"conversations": {"gen_mode": "VARCHAR"}}
+
+
+def _add_missing_columns(engine) -> None:
+    from sqlalchemy import inspect, text
+    insp = inspect(engine)
+    with engine.begin() as conn:
+        for table, cols in ADDED_COLUMNS.items():
+            have = {c["name"] for c in insp.get_columns(table)}
+            for name, typ in cols.items():
+                if name not in have:
+                    conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {name} {typ}"))
 
 
 def SessionLocal() -> Session:

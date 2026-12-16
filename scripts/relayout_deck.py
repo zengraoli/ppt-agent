@@ -14,7 +14,7 @@ from app.db import SessionLocal, init_db  # noqa: E402
 from app.layout.engine import layout_slide, section_indices, theme_for  # noqa: E402
 from app.models import Conversation, Deck, new_id  # noqa: E402
 from app.services import deck_ops  # noqa: E402
-from app.services.templates import load_template  # noqa: E402
+from app.services.templates import deck_template, load_template  # noqa: E402
 from app.store import add_message  # noqa: E402
 
 
@@ -27,14 +27,19 @@ init_db()
 db = SessionLocal()
 deck_id = sys.argv[1]
 _, _, deck = deck_ops.current(db, deck_id)
-tid = sys.argv[sys.argv.index("--template") + 1] if "--template" in sys.argv else deck.get("template_id")
-t = load_template(tid)
+# --template switches to that template (template mode); otherwise the deck's own template (HTML decks: PLAIN in the deck style)
+t = load_template(sys.argv[sys.argv.index("--template") + 1]) if "--template" in sys.argv else deck_template(deck)
 theme = theme_for(t) if "--template" in sys.argv else deck["theme"]
 contents = [s.get("content") or {} for s in deck["slides"]]
 images = images_for(_Ctx(db), contents)
 sec = section_indices(contents)
-slides = [layout_slide(c, t, theme, images, sec[i], deck["slides"][i]["id"]) for i, c in enumerate(contents)]
+keep_free = deck.get("gen_mode") == "html" and "--template" not in sys.argv  # model-designed pages stay as they are (v0.3.1)
+slides = [deck["slides"][i] if keep_free and deck["slides"][i].get("free") else layout_slide(c, t, theme, images, sec[i], deck["slides"][i]["id"])
+          for i, c in enumerate(contents)]
 new = {**deck, "template_id": t["id"], "theme": theme, "slides": slides}
+if "--template" in sys.argv:  # pages laid out by the engine with a library template: template mode
+    new.pop("gen_mode", None)
+    new.pop("style", None)
 if "--copy" in sys.argv:
     conv = Conversation(title=f"重新排版：{deck['title']}", stage="ready", template_id=t["id"])
     db.add(conv)

@@ -36,6 +36,7 @@ class Conversation(Base, JsonMixin):
     outline_json: Mapped[str | None] = mapped_column(Text)
     image_mode: Mapped[str | None] = mapped_column(String)  # ai|news|none|user
     template_id: Mapped[str | None] = mapped_column(String)
+    gen_mode: Mapped[str | None] = mapped_column(String)  # template|html (v0.3.1); empty = template
     deck_id: Mapped[str | None] = mapped_column(String)
     asked: Mapped[int] = mapped_column(Integer, default=0)  # ask_user already used before outline approval
     last_input_tokens: Mapped[int] = mapped_column(Integer, default=0)

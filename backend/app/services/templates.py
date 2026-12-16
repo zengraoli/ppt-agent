@@ -81,3 +81,33 @@ def list_all(db) -> list[dict]:
         if template_dir(row.id):
             out.append(info(load_template(row.id), row))
     return out
+
+
+def deck_template(deck: dict) -> dict:
+    """The template object the layout engine uses for a deck (v0.3.1 task doc 8.1).
+    Template mode: the deck's template. HTML mode: a copy of PLAIN dressed in the deck's style (palette, background colour,
+    title bar colour; components dropped so make_ctx() derives them, except the card style when the deck has one).
+    PLAIN itself is never changed."""
+    if deck.get("gen_mode") != "html":
+        return load_template(deck.get("template_id"))
+    import copy
+    from ..layout.color import luminance
+    t = copy.deepcopy(PLAIN)
+    pal = dict((deck.get("theme") or {}).get("palette") or PLAIN["palette"])
+    t["palette"] = pal
+    if (deck.get("theme") or {}).get("fonts"):
+        t["fonts"] = dict(deck["theme"]["fonts"])
+    for bg in t["backgrounds"].values():
+        bg["color"] = pal["bg"]
+        bg["is_dark"] = luminance(pal["bg"]) < 0.18
+    cover = (deck.get("style") or {}).get("cover_bg")  # round 9: only when the user asked for a different cover; end follows the cover
+    if cover:
+        t["backgrounds"]["cover"].update(color=cover, is_dark=luminance(cover) < 0.18)
+    for d in t["decor"]["content"]:
+        d["shape"]["fill"] = pal["primary"]
+    t.pop("components", None)
+    card = (deck.get("style") or {}).get("card")
+    if card and card.get("fill"):
+        t["components"] = {"card": {"fill": card["fill"], "radius": card.get("radius", 14),
+                                    **({"stroke": card["stroke"], "stroke_width": 1.5} if card.get("stroke") else {})}}
+    return t

@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import type { Slide, SlideElement } from '@/api/types'
+import type { Paragraph, Slide, SlideElement } from '@/api/types'
 import { Button } from '@/components/ui/button'
+import { hasRich, readBack } from '@/lib/richtext'
 import { cn, uid } from '@/lib/utils'
 import { useDeck } from '@/store/deck'
 import { uiZoom } from '@/store/ui'
@@ -43,7 +44,7 @@ export function elementName(el: SlideElement): string {
 
 export const activeEditor: { commit: (() => void) | null } = { commit: null }
 
-function TextEditor({ el, onDone }: { el: SlideElement; onDone: (paras: string[] | null) => void }) {
+function TextEditor({ el, onDone }: { el: SlideElement; onDone: (paras: Paragraph[] | null) => void }) {
   const ref = useRef<HTMLDivElement>(null)
   const done = useRef(false)
   const finish = () => {
@@ -52,8 +53,9 @@ function TextEditor({ el, onDone }: { el: SlideElement; onDone: (paras: string[]
     activeEditor.commit = null
     const node = ref.current
     if (!node) return onDone(null)
+    if (hasRich(el.text!)) return onDone(readBack(node, el.text!))
     const paras = [...node.querySelectorAll('p')].map((p) => p.innerText.replace(/\n/g, ''))
-    onDone(paras.length ? paras : node.innerText.split('\n').filter(Boolean))
+    onDone((paras.length ? paras : node.innerText.split('\n').filter(Boolean)).map((text) => ({ text })))
   }
   useEffect(() => {
     done.current = false
@@ -72,8 +74,9 @@ function TextEditor({ el, onDone }: { el: SlideElement; onDone: (paras: string[]
     <div className="slide-text absolute outline-2 outline-offset-2 outline-select" style={{ left: el.x, top: el.y, width: el.w, minHeight: el.h, ...textStyle(el), zIndex: 30 }}
       onPointerDown={(e) => e.stopPropagation()}>
       <div ref={ref} contentEditable suppressContentEditableWarning className="outline-none" onBlur={finish}
+        onPaste={(e) => { e.preventDefault(); document.execCommand('insertText', false, e.clipboardData.getData('text/plain')) }}
         onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); (e.target as HTMLElement).blur() } }}>
-        <TextBody el={el} />
+        <TextBody el={el} indexed />
       </div>
     </div>
   )
@@ -232,10 +235,16 @@ export function Canvas({ zoom, locked }: { zoom: number; locked: boolean }) {
             return el ? <TextEditor el={el} onDone={(paras) => {
               setEditingText(null)
               if (!paras) return
+              if (hasRich(el.text!)) {  // mixed styles: paragraphs and runs come back with their styles (task doc 5.3)
+                if (JSON.stringify(paras) === JSON.stringify(el.text!.paragraphs)) return
+                updateElement(slide.id, el.id, (x) => ({ ...x, text: { ...x.text!, paragraphs: paras } }))
+                return
+              }
+              const texts = paras.map((p) => p.text)
               const before = el.text!.paragraphs.map((p) => p.text)
-              if (JSON.stringify(before) === JSON.stringify(paras)) return
+              if (JSON.stringify(before) === JSON.stringify(texts)) return
               const bullet = el.text!.paragraphs.some((p) => p.bullet)
-              updateElement(slide.id, el.id, (x) => ({ ...x, text: { ...x.text!, paragraphs: (paras.length ? paras : ['']).map((t) => ({ text: t, bullet })) } }))
+              updateElement(slide.id, el.id, (x) => ({ ...x, text: { ...x.text!, paragraphs: (texts.length ? texts : ['']).map((t) => ({ text: t, bullet })) } }))
             }} /> : null
           })()}
           {mode === 'annotate' && !preview && <AnnotateLayer slide={slide} index={current} scale={scale} />}

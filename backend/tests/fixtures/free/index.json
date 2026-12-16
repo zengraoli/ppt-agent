@@ -1,0 +1,2150 @@
+[
+ {
+  "file": "light-01-cover-v1.html",
+  "style": "tea",
+  "kind": "full",
+  "layout": "cover",
+  "body": {
+   "x": 0,
+   "y": 0,
+   "w": 1280,
+   "h": 720
+  },
+  "spec": {
+   "dark": false,
+   "bg": "#F6F0E4",
+   "text": "#25281F",
+   "muted": "#646050",
+   "accents": [
+    "#304D3B",
+    "#9E482F",
+    "#786044"
+   ],
+   "card_fill": "#ECE5D5",
+   "card_stroke": "#C9BDA6",
+   "band_fill": "#304D3B",
+   "band_text": "#FFFFFF",
+   "callout_fill": "#DAD9CC",
+   "rule": "#C8C4B9",
+   "card_radius": 10,
+   "title_font": "Noto Serif SC",
+   "body_font": "Noto Sans SC",
+   "can_bold": [
+    "Noto Sans SC",
+    "Noto Serif SC"
+   ]
+  },
+  "background": "#F6F0E4",
+  "brief": {
+   "kind": "full",
+   "canvas": {
+    "width": 1280,
+    "height": 720
+   },
+   "dark": false,
+   "style": "浅暖宣纸底配深茶绿与陶赭点缀，清雅温润，兼具茶席的闲适与入门图鉴的清晰。",
+   "colors": {
+    "background": "#F6F0E4",
+    "text": "#25281F",
+    "muted": "#646050",
+    "accents": [
+     "#304D3B",
+     "#9E482F",
+     "#786044"
+    ],
+    "card_fill": "#ECE5D5",
+    "card_stroke": "#C9BDA6",
+    "band_fill": "#304D3B",
+    "band_text": "#FFFFFF",
+    "callout_fill": "#DAD9CC",
+    "rule": "#C8C4B9"
+   },
+   "card_radius": 10,
+   "fonts": {
+    "title": "Noto Serif SC",
+    "body": "Noto Sans SC",
+    "can_bold": [
+     "Noto Sans SC",
+     "Noto Serif SC"
+    ]
+   },
+   "icons": [
+    "key",
+    "key-round",
+    "lock",
+    "unlock",
+    "shield",
+    "shield-alert",
+    "shield-check",
+    "alert-triangle",
+    "eye",
+    "fingerprint",
+    "file-text",
+    "file-check",
+    "file-lock",
+    "book-open",
+    "user",
+    "users",
+    "building",
+    "landmark",
+    "graduation-cap",
+    "cpu",
+    "server",
+    "database",
+    "cloud",
+    "network",
+    "code",
+    "link",
+    "unlink",
+    "clock",
+    "calendar",
+    "timer",
+    "hourglass",
+    "history",
+    "trending-up",
+    "trending-down",
+    "bar-chart",
+    "pie-chart",
+    "chart-line",
+    "activity",
+    "gauge",
+    "target",
+    "search",
+    "settings",
+    "wrench",
+    "rocket",
+    "lightbulb",
+    "flag",
+    "refresh-cw",
+    "check-circle",
+    "x-circle",
+    "globe",
+    "map-pin",
+    "package",
+    "truck",
+    "credit-card",
+    "coins",
+    "banknote",
+    "heart",
+    "leaf",
+    "sun",
+    "zap",
+    "message-circle",
+    "mail",
+    "star",
+    "layers",
+    "brain",
+    "bot",
+    "atom",
+    "scale",
+    "factory",
+    "smartphone",
+    "wifi",
+    "bug",
+    "handshake"
+   ],
+   "images": [],
+   "content": {
+    "layout": "cover",
+    "title": "如果 RSA 被 AI 攻破",
+    "subtitle": "影响评估与迁移路线（版式样例）"
+   }
+  },
+  "phase0": {
+   "elements": 12,
+   "hard": [],
+   "soft": [],
+   "notes": [],
+   "stats": {
+    "grown": 0,
+    "scale": 1.0,
+    "contrast": 0
+   }
+  }
+ },
+ {
+  "file": "light-02-toc-v1.html",
+  "style": "tea",
+  "kind": "full",
+  "layout": "toc",
+  "body": {
+   "x": 0,
+   "y": 0,
+   "w": 1280,
+   "h": 720
+  },
+  "spec": {
+   "dark": false,
+   "bg": "#F6F0E4",
+   "text": "#25281F",
+   "muted": "#646050",
+   "accents": [
+    "#304D3B",
+    "#9E482F",
+    "#786044"
+   ],
+   "card_fill": "#ECE5D5",
+   "card_stroke": "#C9BDA6",
+   "band_fill": "#304D3B",
+   "band_text": "#FFFFFF",
+   "callout_fill": "#DAD9CC",
+   "rule": "#C8C4B9",
+   "card_radius": 10,
+   "title_font": "Noto Serif SC",
+   "body_font": "Noto Sans SC",
+   "can_bold": [
+    "Noto Sans SC",
+    "Noto Serif SC"
+   ]
+  },
+  "background": "#F6F0E4",
+  "brief": {
+   "kind": "full",
+   "canvas": {
+    "width": 1280,
+    "height": 720
+   },
+   "dark": false,
+   "style": "浅暖宣纸底配深茶绿与陶赭点缀，清雅温润，兼具茶席的闲适与入门图鉴的清晰。",
+   "colors": {
+    "background": "#F6F0E4",
+    "text": "#25281F",
+    "muted": "#646050",
+    "accents": [
+     "#304D3B",
+     "#9E482F",
+     "#786044"
+    ],
+    "card_fill": "#ECE5D5",
+    "card_stroke": "#C9BDA6",
+    "band_fill": "#304D3B",
+    "band_text": "#FFFFFF",
+    "callout_fill": "#DAD9CC",
+    "rule": "#C8C4B9"
+   },
+   "card_radius": 10,
+   "fonts": {
+    "title": "Noto Serif SC",
+    "body": "Noto Sans SC",
+    "can_bold": [
+     "Noto Sans SC",
+     "Noto Serif SC"
+    ]
+   },
+   "icons": [
+    "key",
+    "key-round",
+    "lock",
+    "unlock",
+    "shield",
+    "shield-alert",
+    "shield-check",
+    "alert-triangle",
+    "eye",
+    "fingerprint",
+    "file-text",
+    "file-check",
+    "file-lock",
+    "book-open",
+    "user",
+    "users",
+    "building",
+    "landmark",
+    "graduation-cap",
+    "cpu",
+    "server",
+    "database",
+    "cloud",
+    "network",
+    "code",
+    "link",
+    "unlink",
+    "clock",
+    "calendar",
+    "timer",
+    "hourglass",
+    "history",
+    "trending-up",
+    "trending-down",
+    "bar-chart",
+    "pie-chart",
+    "chart-line",
+    "activity",
+    "gauge",
+    "target",
+    "search",
+    "settings",
+    "wrench",
+    "rocket",
+    "lightbulb",
+    "flag",
+    "refresh-cw",
+    "check-circle",
+    "x-circle",
+    "globe",
+    "map-pin",
+    "package",
+    "truck",
+    "credit-card",
+    "coins",
+    "banknote",
+    "heart",
+    "leaf",
+    "sun",
+    "zap",
+    "message-circle",
+    "mail",
+    "star",
+    "layers",
+    "brain",
+    "bot",
+    "atom",
+    "scale",
+    "factory",
+    "smartphone",
+    "wifi",
+    "bug",
+    "handshake"
+   ],
+   "images": [],
+   "content": {
+    "layout": "toc",
+    "title": "目录",
+    "items": [
+     {
+      "title": "前提与边界",
+      "text": "什么叫“攻破”，现实离它有多远"
+     },
+     {
+      "title": "直接影响",
+      "text": "保密、身份、签名三条线同时承压"
+     },
+     {
+      "title": "行业冲击",
+      "text": "金融、政务、物联网的暴露面"
+     },
+     {
+      "title": "应对路线",
+      "text": "清点、混合部署、全面替换"
+     }
+    ]
+   }
+  },
+  "phase0": {
+   "elements": 31,
+   "hard": [],
+   "soft": [],
+   "notes": [],
+   "stats": {
+    "grown": 0,
+    "scale": 1.0,
+    "contrast": 0
+   }
+  }
+ },
+ {
+  "file": "dark-08-statement-v1.html",
+  "style": "c919",
+  "kind": "full",
+  "layout": "statement",
+  "body": {
+   "x": 0,
+   "y": 0,
+   "w": 1280,
+   "h": 720
+  },
+  "spec": {
+   "dark": true,
+   "bg": "#101721",
+   "text": "#FFFFFF",
+   "muted": "#D5DBD7",
+   "accents": [
+    "#E9B65C",
+    "#E9B65C",
+    "#758C9F"
+   ],
+   "card_fill": "#1B2634",
+   "card_stroke": "#35485B",
+   "band_fill": "#E9B65C",
+   "band_text": "#1F2328",
+   "callout_fill": "#222E3B",
+   "rule": "#454A52",
+   "card_radius": 6,
+   "title_font": "Noto Sans SC",
+   "body_font": "Noto Sans SC",
+   "can_bold": [
+    "Noto Sans SC",
+    "Noto Serif SC"
+   ]
+  },
+  "background": "#101721",
+  "brief": {
+   "kind": "full",
+   "canvas": {
+    "width": 1280,
+    "height": 720
+   },
+   "dark": true,
+   "style": "深石墨蓝底配冷钢蓝主色，以琥珀色标记关键里程碑，呈现庄重、克制的航空工业气质。",
+   "colors": {
+    "background": "#101721",
+    "text": "#FFFFFF",
+    "muted": "#D5DBD7",
+    "accents": [
+     "#E9B65C",
+     "#E9B65C",
+     "#758C9F"
+    ],
+    "card_fill": "#1B2634",
+    "card_stroke": "#35485B",
+    "band_fill": "#E9B65C",
+    "band_text": "#1F2328",
+    "callout_fill": "#222E3B",
+    "rule": "#454A52"
+   },
+   "card_radius": 6,
+   "fonts": {
+    "title": "Noto Sans SC",
+    "body": "Noto Sans SC",
+    "can_bold": [
+     "Noto Sans SC",
+     "Noto Serif SC"
+    ]
+   },
+   "icons": [
+    "key",
+    "key-round",
+    "lock",
+    "unlock",
+    "shield",
+    "shield-alert",
+    "shield-check",
+    "alert-triangle",
+    "eye",
+    "fingerprint",
+    "file-text",
+    "file-check",
+    "file-lock",
+    "book-open",
+    "user",
+    "users",
+    "building",
+    "landmark",
+    "graduation-cap",
+    "cpu",
+    "server",
+    "database",
+    "cloud",
+    "network",
+    "code",
+    "link",
+    "unlink",
+    "clock",
+    "calendar",
+    "timer",
+    "hourglass",
+    "history",
+    "trending-up",
+    "trending-down",
+    "bar-chart",
+    "pie-chart",
+    "chart-line",
+    "activity",
+    "gauge",
+    "target",
+    "search",
+    "settings",
+    "wrench",
+    "rocket",
+    "lightbulb",
+    "flag",
+    "refresh-cw",
+    "check-circle",
+    "x-circle",
+    "globe",
+    "map-pin",
+    "package",
+    "truck",
+    "credit-card",
+    "coins",
+    "banknote",
+    "heart",
+    "leaf",
+    "sun",
+    "zap",
+    "message-circle",
+    "mail",
+    "star",
+    "layers",
+    "brain",
+    "bot",
+    "atom",
+    "scale",
+    "factory",
+    "smartphone",
+    "wifi",
+    "bug",
+    "handshake"
+   ],
+   "images": [],
+   "content": {
+    "layout": "statement",
+    "statement": "迁移要在攻破之前完成",
+    "subtitle": "“先存后解”让时间窗口提前到了今天"
+   }
+  },
+  "phase0": {
+   "elements": 14,
+   "hard": [],
+   "soft": [],
+   "notes": [],
+   "stats": {
+    "grown": 0,
+    "scale": 1.0,
+    "contrast": 0
+   }
+  }
+ },
+ {
+  "file": "dark-18-end-v1.html",
+  "style": "c919",
+  "kind": "full",
+  "layout": "end",
+  "body": {
+   "x": 0,
+   "y": 0,
+   "w": 1280,
+   "h": 720
+  },
+  "spec": {
+   "dark": true,
+   "bg": "#101721",
+   "text": "#FFFFFF",
+   "muted": "#D5DBD7",
+   "accents": [
+    "#E9B65C",
+    "#E9B65C",
+    "#758C9F"
+   ],
+   "card_fill": "#1B2634",
+   "card_stroke": "#35485B",
+   "band_fill": "#E9B65C",
+   "band_text": "#1F2328",
+   "callout_fill": "#222E3B",
+   "rule": "#454A52",
+   "card_radius": 6,
+   "title_font": "Noto Sans SC",
+   "body_font": "Noto Sans SC",
+   "can_bold": [
+    "Noto Sans SC",
+    "Noto Serif SC"
+   ]
+  },
+  "background": "#101721",
+  "brief": {
+   "kind": "full",
+   "canvas": {
+    "width": 1280,
+    "height": 720
+   },
+   "dark": true,
+   "style": "深石墨蓝底配冷钢蓝主色，以琥珀色标记关键里程碑，呈现庄重、克制的航空工业气质。",
+   "colors": {
+    "background": "#101721",
+    "text": "#FFFFFF",
+    "muted": "#D5DBD7",
+    "accents": [
+     "#E9B65C",
+     "#E9B65C",
+     "#758C9F"
+    ],
+    "card_fill": "#1B2634",
+    "card_stroke": "#35485B",
+    "band_fill": "#E9B65C",
+    "band_text": "#1F2328",
+    "callout_fill": "#222E3B",
+    "rule": "#454A52"
+   },
+   "card_radius": 6,
+   "fonts": {
+    "title": "Noto Sans SC",
+    "body": "Noto Sans SC",
+    "can_bold": [
+     "Noto Sans SC",
+     "Noto Serif SC"
+    ]
+   },
+   "icons": [
+    "key",
+    "key-round",
+    "lock",
+    "unlock",
+    "shield",
+    "shield-alert",
+    "shield-check",
+    "alert-triangle",
+    "eye",
+    "fingerprint",
+    "file-text",
+    "file-check",
+    "file-lock",
+    "book-open",
+    "user",
+    "users",
+    "building",
+    "landmark",
+    "graduation-cap",
+    "cpu",
+    "server",
+    "database",
+    "cloud",
+    "network",
+    "code",
+    "link",
+    "unlink",
+    "clock",
+    "calendar",
+    "timer",
+    "hourglass",
+    "history",
+    "trending-up",
+    "trending-down",
+    "bar-chart",
+    "pie-chart",
+    "chart-line",
+    "activity",
+    "gauge",
+    "target",
+    "search",
+    "settings",
+    "wrench",
+    "rocket",
+    "lightbulb",
+    "flag",
+    "refresh-cw",
+    "check-circle",
+    "x-circle",
+    "globe",
+    "map-pin",
+    "package",
+    "truck",
+    "credit-card",
+    "coins",
+    "banknote",
+    "heart",
+    "leaf",
+    "sun",
+    "zap",
+    "message-circle",
+    "mail",
+    "star",
+    "layers",
+    "brain",
+    "bot",
+    "atom",
+    "scale",
+    "factory",
+    "smartphone",
+    "wifi",
+    "bug",
+    "handshake"
+   ],
+   "images": [],
+   "content": {
+    "layout": "end",
+    "title": "谢谢",
+    "subtitle": "提问与讨论"
+   }
+  },
+  "phase0": {
+   "elements": 16,
+   "hard": [],
+   "soft": [],
+   "notes": [],
+   "stats": {
+    "grown": 0,
+    "scale": 1.0,
+    "contrast": 0
+   }
+  }
+ },
+ {
+  "file": "light-05-cards-v1.html",
+  "style": "tea",
+  "kind": "content",
+  "layout": "cards",
+  "body": {
+   "x": 72,
+   "y": 124,
+   "w": 1136,
+   "h": 493
+  },
+  "spec": {
+   "dark": false,
+   "bg": "#F6F0E4",
+   "text": "#25281F",
+   "muted": "#646050",
+   "accents": [
+    "#304D3B",
+    "#9E482F",
+    "#786044"
+   ],
+   "card_fill": "#ECE5D5",
+   "card_stroke": "#C9BDA6",
+   "band_fill": "#304D3B",
+   "band_text": "#FFFFFF",
+   "callout_fill": "#DAD9CC",
+   "rule": "#C8C4B9",
+   "card_radius": 10,
+   "title_font": "Noto Serif SC",
+   "body_font": "Noto Sans SC",
+   "can_bold": [
+    "Noto Sans SC",
+    "Noto Serif SC"
+   ]
+  },
+  "background": "#F6F0E4",
+  "brief": {
+   "kind": "content",
+   "canvas": {
+    "width": 1136,
+    "height": 493
+   },
+   "dark": false,
+   "style": "浅暖宣纸底配深茶绿与陶赭点缀，清雅温润，兼具茶席的闲适与入门图鉴的清晰。",
+   "colors": {
+    "background": "#F6F0E4",
+    "text": "#25281F",
+    "muted": "#646050",
+    "accents": [
+     "#304D3B",
+     "#9E482F",
+     "#786044"
+    ],
+    "card_fill": "#ECE5D5",
+    "card_stroke": "#C9BDA6",
+    "band_fill": "#304D3B",
+    "band_text": "#FFFFFF",
+    "callout_fill": "#DAD9CC",
+    "rule": "#C8C4B9"
+   },
+   "card_radius": 10,
+   "fonts": {
+    "title": "Noto Serif SC",
+    "body": "Noto Sans SC",
+    "can_bold": [
+     "Noto Sans SC",
+     "Noto Serif SC"
+    ]
+   },
+   "icons": [
+    "key",
+    "key-round",
+    "lock",
+    "unlock",
+    "shield",
+    "shield-alert",
+    "shield-check",
+    "alert-triangle",
+    "eye",
+    "fingerprint",
+    "file-text",
+    "file-check",
+    "file-lock",
+    "book-open",
+    "user",
+    "users",
+    "building",
+    "landmark",
+    "graduation-cap",
+    "cpu",
+    "server",
+    "database",
+    "cloud",
+    "network",
+    "code",
+    "link",
+    "unlink",
+    "clock",
+    "calendar",
+    "timer",
+    "hourglass",
+    "history",
+    "trending-up",
+    "trending-down",
+    "bar-chart",
+    "pie-chart",
+    "chart-line",
+    "activity",
+    "gauge",
+    "target",
+    "search",
+    "settings",
+    "wrench",
+    "rocket",
+    "lightbulb",
+    "flag",
+    "refresh-cw",
+    "check-circle",
+    "x-circle",
+    "globe",
+    "map-pin",
+    "package",
+    "truck",
+    "credit-card",
+    "coins",
+    "banknote",
+    "heart",
+    "leaf",
+    "sun",
+    "zap",
+    "message-circle",
+    "mail",
+    "star",
+    "layers",
+    "brain",
+    "bot",
+    "atom",
+    "scale",
+    "factory",
+    "smartphone",
+    "wifi",
+    "bug",
+    "handshake"
+   ],
+   "images": [],
+   "content": {
+    "layout": "cards",
+    "items": [
+     {
+      "title": "历史密文",
+      "text": "用 RSA 交换密钥、没有前向保密的旧连接，被截获的流量可以事后解密。"
+     },
+     {
+      "title": "在线身份",
+      "text": "TLS 证书、SSH 主机密钥可被伪造，中间人攻击变得容易且难以察觉。"
+     },
+     {
+      "title": "软件信任",
+      "text": "代码签名和固件签名可被冒充，恶意更新可以通过验证进入设备。"
+     }
+    ]
+   }
+  },
+  "phase0": {
+   "elements": 18,
+   "hard": [],
+   "soft": [],
+   "notes": [],
+   "stats": {
+    "grown": 0,
+    "scale": 1.0,
+    "contrast": 0
+   }
+  }
+ },
+ {
+  "file": "dark-11-table-v1.html",
+  "style": "c919",
+  "kind": "content",
+  "layout": "table",
+  "body": {
+   "x": 72,
+   "y": 124,
+   "w": 1136,
+   "h": 473
+  },
+  "spec": {
+   "dark": true,
+   "bg": "#101721",
+   "text": "#FFFFFF",
+   "muted": "#D5DBD7",
+   "accents": [
+    "#E9B65C",
+    "#E9B65C",
+    "#758C9F"
+   ],
+   "card_fill": "#1B2634",
+   "card_stroke": "#35485B",
+   "band_fill": "#E9B65C",
+   "band_text": "#1F2328",
+   "callout_fill": "#222E3B",
+   "rule": "#454A52",
+   "card_radius": 6,
+   "title_font": "Noto Sans SC",
+   "body_font": "Noto Sans SC",
+   "can_bold": [
+    "Noto Sans SC",
+    "Noto Serif SC"
+   ]
+  },
+  "background": "#101721",
+  "brief": {
+   "kind": "content",
+   "canvas": {
+    "width": 1136,
+    "height": 473
+   },
+   "dark": true,
+   "style": "深石墨蓝底配冷钢蓝主色，以琥珀色标记关键里程碑，呈现庄重、克制的航空工业气质。",
+   "colors": {
+    "background": "#101721",
+    "text": "#FFFFFF",
+    "muted": "#D5DBD7",
+    "accents": [
+     "#E9B65C",
+     "#E9B65C",
+     "#758C9F"
+    ],
+    "card_fill": "#1B2634",
+    "card_stroke": "#35485B",
+    "band_fill": "#E9B65C",
+    "band_text": "#1F2328",
+    "callout_fill": "#222E3B",
+    "rule": "#454A52"
+   },
+   "card_radius": 6,
+   "fonts": {
+    "title": "Noto Sans SC",
+    "body": "Noto Sans SC",
+    "can_bold": [
+     "Noto Sans SC",
+     "Noto Serif SC"
+    ]
+   },
+   "icons": [
+    "key",
+    "key-round",
+    "lock",
+    "unlock",
+    "shield",
+    "shield-alert",
+    "shield-check",
+    "alert-triangle",
+    "eye",
+    "fingerprint",
+    "file-text",
+    "file-check",
+    "file-lock",
+    "book-open",
+    "user",
+    "users",
+    "building",
+    "landmark",
+    "graduation-cap",
+    "cpu",
+    "server",
+    "database",
+    "cloud",
+    "network",
+    "code",
+    "link",
+    "unlink",
+    "clock",
+    "calendar",
+    "timer",
+    "hourglass",
+    "history",
+    "trending-up",
+    "trending-down",
+    "bar-chart",
+    "pie-chart",
+    "chart-line",
+    "activity",
+    "gauge",
+    "target",
+    "search",
+    "settings",
+    "wrench",
+    "rocket",
+    "lightbulb",
+    "flag",
+    "refresh-cw",
+    "check-circle",
+    "x-circle",
+    "globe",
+    "map-pin",
+    "package",
+    "truck",
+    "credit-card",
+    "coins",
+    "banknote",
+    "heart",
+    "leaf",
+    "sun",
+    "zap",
+    "message-circle",
+    "mail",
+    "star",
+    "layers",
+    "brain",
+    "bot",
+    "atom",
+    "scale",
+    "factory",
+    "smartphone",
+    "wifi",
+    "bug",
+    "handshake"
+   ],
+   "images": [],
+   "content": {
+    "layout": "table",
+    "table": {
+     "columns": [
+      "系统",
+      "依赖 RSA 的环节",
+      "被攻破后的后果",
+      "替换难度"
+     ],
+     "rows": [
+      [
+       "网站 HTTPS",
+       "证书签名、部分密钥交换",
+       "中间人攻击、伪造网站",
+       "中：证书可轮换"
+      ],
+      [
+       "网上银行",
+       "客户端证书、交易签名",
+       "冒用身份转账",
+       "高：涉及终端与监管"
+      ],
+      [
+       "软件更新",
+       "代码签名",
+       "恶意更新被设备信任",
+       "高：根密钥写在设备里"
+      ],
+      [
+       "电子政务",
+       "数字证书、电子签章",
+       "公文与合同可被伪造",
+       "高：法规和存量证书"
+      ]
+     ]
+    }
+   }
+  },
+  "phase0": {
+   "elements": 30,
+   "hard": [],
+   "soft": [],
+   "notes": [],
+   "stats": {
+    "grown": 0,
+    "scale": 1.0,
+    "contrast": 0
+   }
+  }
+ },
+ {
+  "file": "light-10-timeline-v1.html",
+  "style": "tea",
+  "kind": "content",
+  "layout": "timeline",
+  "body": {
+   "x": 72,
+   "y": 124,
+   "w": 1136,
+   "h": 493
+  },
+  "spec": {
+   "dark": false,
+   "bg": "#F6F0E4",
+   "text": "#25281F",
+   "muted": "#646050",
+   "accents": [
+    "#304D3B",
+    "#9E482F",
+    "#786044"
+   ],
+   "card_fill": "#ECE5D5",
+   "card_stroke": "#C9BDA6",
+   "band_fill": "#304D3B",
+   "band_text": "#FFFFFF",
+   "callout_fill": "#DAD9CC",
+   "rule": "#C8C4B9",
+   "card_radius": 10,
+   "title_font": "Noto Serif SC",
+   "body_font": "Noto Sans SC",
+   "can_bold": [
+    "Noto Sans SC",
+    "Noto Serif SC"
+   ]
+  },
+  "background": "#F6F0E4",
+  "brief": {
+   "kind": "content",
+   "canvas": {
+    "width": 1136,
+    "height": 493
+   },
+   "dark": false,
+   "style": "浅暖宣纸底配深茶绿与陶赭点缀，清雅温润，兼具茶席的闲适与入门图鉴的清晰。",
+   "colors": {
+    "background": "#F6F0E4",
+    "text": "#25281F",
+    "muted": "#646050",
+    "accents": [
+     "#304D3B",
+     "#9E482F",
+     "#786044"
+    ],
+    "card_fill": "#ECE5D5",
+    "card_stroke": "#C9BDA6",
+    "band_fill": "#304D3B",
+    "band_text": "#FFFFFF",
+    "callout_fill": "#DAD9CC",
+    "rule": "#C8C4B9"
+   },
+   "card_radius": 10,
+   "fonts": {
+    "title": "Noto Serif SC",
+    "body": "Noto Sans SC",
+    "can_bold": [
+     "Noto Sans SC",
+     "Noto Serif SC"
+    ]
+   },
+   "icons": [
+    "key",
+    "key-round",
+    "lock",
+    "unlock",
+    "shield",
+    "shield-alert",
+    "shield-check",
+    "alert-triangle",
+    "eye",
+    "fingerprint",
+    "file-text",
+    "file-check",
+    "file-lock",
+    "book-open",
+    "user",
+    "users",
+    "building",
+    "landmark",
+    "graduation-cap",
+    "cpu",
+    "server",
+    "database",
+    "cloud",
+    "network",
+    "code",
+    "link",
+    "unlink",
+    "clock",
+    "calendar",
+    "timer",
+    "hourglass",
+    "history",
+    "trending-up",
+    "trending-down",
+    "bar-chart",
+    "pie-chart",
+    "chart-line",
+    "activity",
+    "gauge",
+    "target",
+    "search",
+    "settings",
+    "wrench",
+    "rocket",
+    "lightbulb",
+    "flag",
+    "refresh-cw",
+    "check-circle",
+    "x-circle",
+    "globe",
+    "map-pin",
+    "package",
+    "truck",
+    "credit-card",
+    "coins",
+    "banknote",
+    "heart",
+    "leaf",
+    "sun",
+    "zap",
+    "message-circle",
+    "mail",
+    "star",
+    "layers",
+    "brain",
+    "bot",
+    "atom",
+    "scale",
+    "factory",
+    "smartphone",
+    "wifi",
+    "bug",
+    "handshake"
+   ],
+   "images": [],
+   "content": {
+    "layout": "timeline",
+    "steps": [
+     {
+      "label": "1977",
+      "title": "RSA 发表",
+      "text": "Rivest、Shamir、Adleman 提出公钥加密算法"
+     },
+     {
+      "label": "1994",
+      "title": "Shor 算法",
+      "text": "证明量子计算机可在多项式时间分解大整数"
+     },
+     {
+      "label": "2020",
+      "title": "RSA-250",
+      "text": "829 位模数被分解，约 2700 CPU 核年"
+     },
+     {
+      "label": "2024",
+      "title": "NIST 标准",
+      "text": "FIPS 203 / 204 / 205 发布，后量子算法可用"
+     },
+     {
+      "label": "2035",
+      "title": "全面淘汰",
+      "text": "NIST IR 8547 计划停止使用 RSA 等算法"
+     }
+    ]
+   }
+  },
+  "phase0": {
+   "elements": 36,
+   "hard": [],
+   "soft": [],
+   "notes": [],
+   "stats": {
+    "grown": 0,
+    "scale": 1.0,
+    "contrast": 0
+   }
+  }
+ },
+ {
+  "file": "dark-06-image_text-v1.html",
+  "style": "c919",
+  "kind": "content",
+  "layout": "image_text",
+  "body": {
+   "x": 72,
+   "y": 124,
+   "w": 1136,
+   "h": 548
+  },
+  "spec": {
+   "dark": true,
+   "bg": "#101721",
+   "text": "#FFFFFF",
+   "muted": "#D5DBD7",
+   "accents": [
+    "#E9B65C",
+    "#E9B65C",
+    "#758C9F"
+   ],
+   "card_fill": "#1B2634",
+   "card_stroke": "#35485B",
+   "band_fill": "#E9B65C",
+   "band_text": "#1F2328",
+   "callout_fill": "#222E3B",
+   "rule": "#454A52",
+   "card_radius": 6,
+   "title_font": "Noto Sans SC",
+   "body_font": "Noto Sans SC",
+   "can_bold": [
+    "Noto Sans SC",
+    "Noto Serif SC"
+   ]
+  },
+  "background": "#101721",
+  "brief": {
+   "kind": "content",
+   "canvas": {
+    "width": 1136,
+    "height": 548
+   },
+   "dark": true,
+   "style": "深石墨蓝底配冷钢蓝主色，以琥珀色标记关键里程碑，呈现庄重、克制的航空工业气质。",
+   "colors": {
+    "background": "#101721",
+    "text": "#FFFFFF",
+    "muted": "#D5DBD7",
+    "accents": [
+     "#E9B65C",
+     "#E9B65C",
+     "#758C9F"
+    ],
+    "card_fill": "#1B2634",
+    "card_stroke": "#35485B",
+    "band_fill": "#E9B65C",
+    "band_text": "#1F2328",
+    "callout_fill": "#222E3B",
+    "rule": "#454A52"
+   },
+   "card_radius": 6,
+   "fonts": {
+    "title": "Noto Sans SC",
+    "body": "Noto Sans SC",
+    "can_bold": [
+     "Noto Sans SC",
+     "Noto Serif SC"
+    ]
+   },
+   "icons": [
+    "key",
+    "key-round",
+    "lock",
+    "unlock",
+    "shield",
+    "shield-alert",
+    "shield-check",
+    "alert-triangle",
+    "eye",
+    "fingerprint",
+    "file-text",
+    "file-check",
+    "file-lock",
+    "book-open",
+    "user",
+    "users",
+    "building",
+    "landmark",
+    "graduation-cap",
+    "cpu",
+    "server",
+    "database",
+    "cloud",
+    "network",
+    "code",
+    "link",
+    "unlink",
+    "clock",
+    "calendar",
+    "timer",
+    "hourglass",
+    "history",
+    "trending-up",
+    "trending-down",
+    "bar-chart",
+    "pie-chart",
+    "chart-line",
+    "activity",
+    "gauge",
+    "target",
+    "search",
+    "settings",
+    "wrench",
+    "rocket",
+    "lightbulb",
+    "flag",
+    "refresh-cw",
+    "check-circle",
+    "x-circle",
+    "globe",
+    "map-pin",
+    "package",
+    "truck",
+    "credit-card",
+    "coins",
+    "banknote",
+    "heart",
+    "leaf",
+    "sun",
+    "zap",
+    "message-circle",
+    "mail",
+    "star",
+    "layers",
+    "brain",
+    "bot",
+    "atom",
+    "scale",
+    "factory",
+    "smartphone",
+    "wifi",
+    "bug",
+    "handshake"
+   ],
+   "images": [
+    {
+     "asset_id": "sample",
+     "width": 1600,
+     "height": 900,
+     "caption": "示意图"
+    }
+   ],
+   "content": {
+    "layout": "image_text",
+    "points": [
+     "攻击者现在截获加密流量并长期保存",
+     "等到能分解 RSA 时再批量解密",
+     "医疗、外交、商业秘密等长期敏感数据最危险",
+     "前向保密（ECDHE）的连接不受这一路径影响"
+    ]
+   }
+  },
+  "phase0": {
+   "elements": 16,
+   "hard": [],
+   "soft": [],
+   "notes": [],
+   "stats": {
+    "grown": 0,
+    "scale": 1.0,
+    "contrast": 0
+   }
+  }
+ },
+ {
+  "file": "light-16-bullets-dense-v1.html",
+  "style": "tea",
+  "kind": "content",
+  "layout": "bullets",
+  "body": {
+   "x": 72,
+   "y": 170,
+   "w": 1136,
+   "h": 427
+  },
+  "spec": {
+   "dark": false,
+   "bg": "#F6F0E4",
+   "text": "#25281F",
+   "muted": "#646050",
+   "accents": [
+    "#304D3B",
+    "#9E482F",
+    "#786044"
+   ],
+   "card_fill": "#ECE5D5",
+   "card_stroke": "#C9BDA6",
+   "band_fill": "#304D3B",
+   "band_text": "#FFFFFF",
+   "callout_fill": "#DAD9CC",
+   "rule": "#C8C4B9",
+   "card_radius": 10,
+   "title_font": "Noto Serif SC",
+   "body_font": "Noto Sans SC",
+   "can_bold": [
+    "Noto Sans SC",
+    "Noto Serif SC"
+   ]
+  },
+  "background": "#F6F0E4",
+  "brief": {
+   "kind": "content",
+   "canvas": {
+    "width": 1136,
+    "height": 427
+   },
+   "dark": false,
+   "style": "浅暖宣纸底配深茶绿与陶赭点缀，清雅温润，兼具茶席的闲适与入门图鉴的清晰。",
+   "colors": {
+    "background": "#F6F0E4",
+    "text": "#25281F",
+    "muted": "#646050",
+    "accents": [
+     "#304D3B",
+     "#9E482F",
+     "#786044"
+    ],
+    "card_fill": "#ECE5D5",
+    "card_stroke": "#C9BDA6",
+    "band_fill": "#304D3B",
+    "band_text": "#FFFFFF",
+    "callout_fill": "#DAD9CC",
+    "rule": "#C8C4B9"
+   },
+   "card_radius": 10,
+   "fonts": {
+    "title": "Noto Serif SC",
+    "body": "Noto Sans SC",
+    "can_bold": [
+     "Noto Sans SC",
+     "Noto Serif SC"
+    ]
+   },
+   "icons": [
+    "key",
+    "key-round",
+    "lock",
+    "unlock",
+    "shield",
+    "shield-alert",
+    "shield-check",
+    "alert-triangle",
+    "eye",
+    "fingerprint",
+    "file-text",
+    "file-check",
+    "file-lock",
+    "book-open",
+    "user",
+    "users",
+    "building",
+    "landmark",
+    "graduation-cap",
+    "cpu",
+    "server",
+    "database",
+    "cloud",
+    "network",
+    "code",
+    "link",
+    "unlink",
+    "clock",
+    "calendar",
+    "timer",
+    "hourglass",
+    "history",
+    "trending-up",
+    "trending-down",
+    "bar-chart",
+    "pie-chart",
+    "chart-line",
+    "activity",
+    "gauge",
+    "target",
+    "search",
+    "settings",
+    "wrench",
+    "rocket",
+    "lightbulb",
+    "flag",
+    "refresh-cw",
+    "check-circle",
+    "x-circle",
+    "globe",
+    "map-pin",
+    "package",
+    "truck",
+    "credit-card",
+    "coins",
+    "banknote",
+    "heart",
+    "leaf",
+    "sun",
+    "zap",
+    "message-circle",
+    "mail",
+    "star",
+    "layers",
+    "brain",
+    "bot",
+    "atom",
+    "scale",
+    "factory",
+    "smartphone",
+    "wifi",
+    "bug",
+    "handshake"
+   ],
+   "images": [],
+   "content": {
+    "layout": "bullets",
+    "points": [
+     "2020 年 RSA-250 被分解，用了约 2700 个 CPU 核年，离 2048 位仍有好几个数量级的差距，目前没有已知的算法突破",
+     "假设场景：某种 AI 辅助的数域筛法把分解 2048 位模数的成本降到一台服务器运行数周，攻击门槛从国家级降到普通团伙",
+     "ECC、AES、SHA-2 等其他算法在本页假设中不受影响，只讨论 RSA 单独失效之后在各个系统里引发的连锁反应",
+     "公钥本来就是公开的：一旦能低成本分解，所有历史上签发过和正在使用的 RSA 密钥会在同一时间全部暴露",
+     "受影响的不只是网站，还包括 VPN、邮件加密、代码签名、智能卡、硬件安全模块等大量长期运行的系统",
+     "很多设备的根证书和固件签名密钥写死在芯片里，无法远程更新，替换周期往往要以五到十年来计算"
+    ]
+   }
+  },
+  "phase0": {
+   "elements": 19,
+   "hard": [],
+   "soft": [],
+   "notes": [],
+   "stats": {
+    "grown": 0,
+    "scale": 1.0,
+    "contrast": 1
+   }
+  }
+ },
+ {
+  "file": "dark-13-phases-v1.html",
+  "style": "c919",
+  "kind": "content",
+  "layout": "phases",
+  "body": {
+   "x": 72,
+   "y": 124,
+   "w": 1136,
+   "h": 493
+  },
+  "spec": {
+   "dark": true,
+   "bg": "#101721",
+   "text": "#FFFFFF",
+   "muted": "#D5DBD7",
+   "accents": [
+    "#E9B65C",
+    "#E9B65C",
+    "#758C9F"
+   ],
+   "card_fill": "#1B2634",
+   "card_stroke": "#35485B",
+   "band_fill": "#E9B65C",
+   "band_text": "#1F2328",
+   "callout_fill": "#222E3B",
+   "rule": "#454A52",
+   "card_radius": 6,
+   "title_font": "Noto Sans SC",
+   "body_font": "Noto Sans SC",
+   "can_bold": [
+    "Noto Sans SC",
+    "Noto Serif SC"
+   ]
+  },
+  "background": "#101721",
+  "brief": {
+   "kind": "content",
+   "canvas": {
+    "width": 1136,
+    "height": 493
+   },
+   "dark": true,
+   "style": "深石墨蓝底配冷钢蓝主色，以琥珀色标记关键里程碑，呈现庄重、克制的航空工业气质。",
+   "colors": {
+    "background": "#101721",
+    "text": "#FFFFFF",
+    "muted": "#D5DBD7",
+    "accents": [
+     "#E9B65C",
+     "#E9B65C",
+     "#758C9F"
+    ],
+    "card_fill": "#1B2634",
+    "card_stroke": "#35485B",
+    "band_fill": "#E9B65C",
+    "band_text": "#1F2328",
+    "callout_fill": "#222E3B",
+    "rule": "#454A52"
+   },
+   "card_radius": 6,
+   "fonts": {
+    "title": "Noto Sans SC",
+    "body": "Noto Sans SC",
+    "can_bold": [
+     "Noto Sans SC",
+     "Noto Serif SC"
+    ]
+   },
+   "icons": [
+    "key",
+    "key-round",
+    "lock",
+    "unlock",
+    "shield",
+    "shield-alert",
+    "shield-check",
+    "alert-triangle",
+    "eye",
+    "fingerprint",
+    "file-text",
+    "file-check",
+    "file-lock",
+    "book-open",
+    "user",
+    "users",
+    "building",
+    "landmark",
+    "graduation-cap",
+    "cpu",
+    "server",
+    "database",
+    "cloud",
+    "network",
+    "code",
+    "link",
+    "unlink",
+    "clock",
+    "calendar",
+    "timer",
+    "hourglass",
+    "history",
+    "trending-up",
+    "trending-down",
+    "bar-chart",
+    "pie-chart",
+    "chart-line",
+    "activity",
+    "gauge",
+    "target",
+    "search",
+    "settings",
+    "wrench",
+    "rocket",
+    "lightbulb",
+    "flag",
+    "refresh-cw",
+    "check-circle",
+    "x-circle",
+    "globe",
+    "map-pin",
+    "package",
+    "truck",
+    "credit-card",
+    "coins",
+    "banknote",
+    "heart",
+    "leaf",
+    "sun",
+    "zap",
+    "message-circle",
+    "mail",
+    "star",
+    "layers",
+    "brain",
+    "bot",
+    "atom",
+    "scale",
+    "factory",
+    "smartphone",
+    "wifi",
+    "bug",
+    "handshake"
+   ],
+   "images": [],
+   "content": {
+    "layout": "phases",
+    "steps": [
+     {
+      "label": "第一阶段",
+      "title": "清点",
+      "points": [
+       "列出所有使用 RSA 的系统和证书",
+       "标出保存超过 10 年的敏感数据",
+       "确定替换优先级"
+      ]
+     },
+     {
+      "label": "第二阶段",
+      "title": "混合部署",
+      "points": [
+       "TLS 先上 X25519 + ML-KEM 混合交换",
+       "新签发证书试用 ML-DSA",
+       "保留回退能力"
+      ]
+     },
+     {
+      "label": "第三阶段",
+      "title": "全面替换",
+      "points": [
+       "停用 RSA 密钥交换和签名",
+       "更新设备里的根密钥",
+       "按 NIST 计划 2035 年前完成"
+      ]
+     }
+    ]
+   }
+  },
+  "phase0": {
+   "elements": 23,
+   "hard": [],
+   "soft": [],
+   "notes": [],
+   "stats": {
+    "grown": 0,
+    "scale": 1.0,
+    "contrast": 0
+   }
+  }
+ },
+ {
+  "file": "light-09-flow-v1.html",
+  "style": "tea",
+  "kind": "content",
+  "layout": "flow",
+  "body": {
+   "x": 72,
+   "y": 170,
+   "w": 1136,
+   "h": 427
+  },
+  "spec": {
+   "dark": false,
+   "bg": "#F6F0E4",
+   "text": "#25281F",
+   "muted": "#646050",
+   "accents": [
+    "#304D3B",
+    "#9E482F",
+    "#786044"
+   ],
+   "card_fill": "#ECE5D5",
+   "card_stroke": "#C9BDA6",
+   "band_fill": "#304D3B",
+   "band_text": "#FFFFFF",
+   "callout_fill": "#DAD9CC",
+   "rule": "#C8C4B9",
+   "card_radius": 10,
+   "title_font": "Noto Serif SC",
+   "body_font": "Noto Sans SC",
+   "can_bold": [
+    "Noto Sans SC",
+    "Noto Serif SC"
+   ]
+  },
+  "background": "#F6F0E4",
+  "brief": {
+   "kind": "content",
+   "canvas": {
+    "width": 1136,
+    "height": 427
+   },
+   "dark": false,
+   "style": "浅暖宣纸底配深茶绿与陶赭点缀，清雅温润，兼具茶席的闲适与入门图鉴的清晰。",
+   "colors": {
+    "background": "#F6F0E4",
+    "text": "#25281F",
+    "muted": "#646050",
+    "accents": [
+     "#304D3B",
+     "#9E482F",
+     "#786044"
+    ],
+    "card_fill": "#ECE5D5",
+    "card_stroke": "#C9BDA6",
+    "band_fill": "#304D3B",
+    "band_text": "#FFFFFF",
+    "callout_fill": "#DAD9CC",
+    "rule": "#C8C4B9"
+   },
+   "card_radius": 10,
+   "fonts": {
+    "title": "Noto Serif SC",
+    "body": "Noto Sans SC",
+    "can_bold": [
+     "Noto Sans SC",
+     "Noto Serif SC"
+    ]
+   },
+   "icons": [
+    "key",
+    "key-round",
+    "lock",
+    "unlock",
+    "shield",
+    "shield-alert",
+    "shield-check",
+    "alert-triangle",
+    "eye",
+    "fingerprint",
+    "file-text",
+    "file-check",
+    "file-lock",
+    "book-open",
+    "user",
+    "users",
+    "building",
+    "landmark",
+    "graduation-cap",
+    "cpu",
+    "server",
+    "database",
+    "cloud",
+    "network",
+    "code",
+    "link",
+    "unlink",
+    "clock",
+    "calendar",
+    "timer",
+    "hourglass",
+    "history",
+    "trending-up",
+    "trending-down",
+    "bar-chart",
+    "pie-chart",
+    "chart-line",
+    "activity",
+    "gauge",
+    "target",
+    "search",
+    "settings",
+    "wrench",
+    "rocket",
+    "lightbulb",
+    "flag",
+    "refresh-cw",
+    "check-circle",
+    "x-circle",
+    "globe",
+    "map-pin",
+    "package",
+    "truck",
+    "credit-card",
+    "coins",
+    "banknote",
+    "heart",
+    "leaf",
+    "sun",
+    "zap",
+    "message-circle",
+    "mail",
+    "star",
+    "layers",
+    "brain",
+    "bot",
+    "atom",
+    "scale",
+    "factory",
+    "smartphone",
+    "wifi",
+    "bug",
+    "handshake"
+   ],
+   "images": [],
+   "content": {
+    "layout": "flow",
+    "steps": [
+     {
+      "title": "收集公钥",
+      "text": "从证书透明日志和公开握手中批量获取 RSA 公钥",
+      "icon": "search"
+     },
+     {
+      "title": "分解模数",
+      "text": "用假设中的 AI 辅助方法求出 p、q",
+      "icon": "cpu"
+     },
+     {
+      "title": "还原私钥",
+      "text": "由 p、q 计算私钥 d，得到与原主一样的能力",
+      "icon": "key"
+     },
+     {
+      "title": "解密或伪造",
+      "text": "解密历史流量，签发伪造证书或恶意更新",
+      "icon": "unlock"
+     }
+    ]
+   }
+  },
+  "phase0": {
+   "elements": 17,
+   "hard": [
+    "缺少内容：“收集公钥”（必须原样放上去）",
+    "缺少内容：“从证书透明日志和公开握手中批量获取 RSA 公钥”（必须原样放上去）",
+    "缺少内容：“分解模数”（必须原样放上去）",
+    "缺少内容：“用假设中的 AI 辅助方法求出 p、q”（必须原样放上去）",
+    "缺少内容：“还原私钥”（必须原样放上去）",
+    "缺少内容：“由 p、q 计算私钥 d，得到与原主一样的能力”（必须原样放上去）",
+    "缺少内容：“解密或伪造”（必须原样放上去）",
+    "缺少内容：“解密历史流量，签发伪造证书或恶意更新”（必须原样放上去）"
+   ],
+   "soft": [
+    "页面上多出了内容里没有的文字（187 个字，例如“RSA的安全假设RSA的安全性依赖于大整”）。不要增加文字。"
+   ],
+   "notes": [],
+   "stats": {
+    "grown": 0,
+    "scale": 1.0,
+    "contrast": 0
+   }
+  }
+ },
+ {
+  "file": "dark-09-flow-v1.html",
+  "style": "c919",
+  "kind": "content",
+  "layout": "flow",
+  "body": {
+   "x": 72,
+   "y": 170,
+   "w": 1136,
+   "h": 427
+  },
+  "spec": {
+   "dark": true,
+   "bg": "#101721",
+   "text": "#FFFFFF",
+   "muted": "#D5DBD7",
+   "accents": [
+    "#E9B65C",
+    "#E9B65C",
+    "#758C9F"
+   ],
+   "card_fill": "#1B2634",
+   "card_stroke": "#35485B",
+   "band_fill": "#E9B65C",
+   "band_text": "#1F2328",
+   "callout_fill": "#222E3B",
+   "rule": "#454A52",
+   "card_radius": 6,
+   "title_font": "Noto Sans SC",
+   "body_font": "Noto Sans SC",
+   "can_bold": [
+    "Noto Sans SC",
+    "Noto Serif SC"
+   ]
+  },
+  "background": "#101721",
+  "brief": {
+   "kind": "content",
+   "canvas": {
+    "width": 1136,
+    "height": 427
+   },
+   "dark": true,
+   "style": "深石墨蓝底配冷钢蓝主色，以琥珀色标记关键里程碑，呈现庄重、克制的航空工业气质。",
+   "colors": {
+    "background": "#101721",
+    "text": "#FFFFFF",
+    "muted": "#D5DBD7",
+    "accents": [
+     "#E9B65C",
+     "#E9B65C",
+     "#758C9F"
+    ],
+    "card_fill": "#1B2634",
+    "card_stroke": "#35485B",
+    "band_fill": "#E9B65C",
+    "band_text": "#1F2328",
+    "callout_fill": "#222E3B",
+    "rule": "#454A52"
+   },
+   "card_radius": 6,
+   "fonts": {
+    "title": "Noto Sans SC",
+    "body": "Noto Sans SC",
+    "can_bold": [
+     "Noto Sans SC",
+     "Noto Serif SC"
+    ]
+   },
+   "icons": [
+    "key",
+    "key-round",
+    "lock",
+    "unlock",
+    "shield",
+    "shield-alert",
+    "shield-check",
+    "alert-triangle",
+    "eye",
+    "fingerprint",
+    "file-text",
+    "file-check",
+    "file-lock",
+    "book-open",
+    "user",
+    "users",
+    "building",
+    "landmark",
+    "graduation-cap",
+    "cpu",
+    "server",
+    "database",
+    "cloud",
+    "network",
+    "code",
+    "link",
+    "unlink",
+    "clock",
+    "calendar",
+    "timer",
+    "hourglass",
+    "history",
+    "trending-up",
+    "trending-down",
+    "bar-chart",
+    "pie-chart",
+    "chart-line",
+    "activity",
+    "gauge",
+    "target",
+    "search",
+    "settings",
+    "wrench",
+    "rocket",
+    "lightbulb",
+    "flag",
+    "refresh-cw",
+    "check-circle",
+    "x-circle",
+    "globe",
+    "map-pin",
+    "package",
+    "truck",
+    "credit-card",
+    "coins",
+    "banknote",
+    "heart",
+    "leaf",
+    "sun",
+    "zap",
+    "message-circle",
+    "mail",
+    "star",
+    "layers",
+    "brain",
+    "bot",
+    "atom",
+    "scale",
+    "factory",
+    "smartphone",
+    "wifi",
+    "bug",
+    "handshake"
+   ],
+   "images": [],
+   "content": {
+    "layout": "flow",
+    "steps": [
+     {
+      "title": "收集公钥",
+      "text": "从证书透明日志和公开握手中批量获取 RSA 公钥",
+      "icon": "search"
+     },
+     {
+      "title": "分解模数",
+      "text": "用假设中的 AI 辅助方法求出 p、q",
+      "icon": "cpu"
+     },
+     {
+      "title": "还原私钥",
+      "text": "由 p、q 计算私钥 d，得到与原主一样的能力",
+      "icon": "key"
+     },
+     {
+      "title": "解密或伪造",
+      "text": "解密历史流量，签发伪造证书或恶意更新",
+      "icon": "unlock"
+     }
+    ]
+   }
+  },
+  "phase0": {
+   "elements": 17,
+   "hard": [
+    "缺少内容：“收集公钥”（必须原样放上去）",
+    "缺少内容：“从证书透明日志和公开握手中批量获取 RSA 公钥”（必须原样放上去）",
+    "缺少内容：“分解模数”（必须原样放上去）",
+    "缺少内容：“用假设中的 AI 辅助方法求出 p、q”（必须原样放上去）",
+    "缺少内容：“还原私钥”（必须原样放上去）",
+    "缺少内容：“由 p、q 计算私钥 d，得到与原主一样的能力”（必须原样放上去）",
+    "缺少内容：“解密或伪造”（必须原样放上去）",
+    "缺少内容：“解密历史流量，签发伪造证书或恶意更新”（必须原样放上去）"
+   ],
+   "soft": [
+    "页面上多出了内容里没有的文字（196 个字，例如“盘点RSA资产梳理组织内使用RSA的证书”）。不要增加文字。"
+   ],
+   "notes": [],
+   "stats": {
+    "grown": 0,
+    "scale": 1.0,
+    "contrast": 0
+   }
+  }
+ }
+]

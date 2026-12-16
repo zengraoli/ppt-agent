@@ -34,7 +34,7 @@ def message_dict(m: Message) -> dict:
 
 
 def conv_dict(c: Conversation) -> dict:
-    return {"id": c.id, "title": c.title, "stage": c.stage, "deck_id": c.deck_id, "template_id": c.template_id,
+    return {"id": c.id, "title": c.title, "stage": c.stage, "deck_id": c.deck_id, "template_id": c.template_id, "gen_mode": c.gen_mode,
             "image_mode": c.image_mode, "outline": Conversation.loads(c.outline_json),
             "requirements": Conversation.loads(c.requirements_json),
             "created_at": c.created_at.isoformat() if c.created_at else None,

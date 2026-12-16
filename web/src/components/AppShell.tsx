@@ -110,7 +110,7 @@ function FullSidebar() {
         <span className="shrink-0 text-xs text-on-board-muted">界面字号</span>
         <div className="min-w-0 flex-1"><ScalePicker /></div>
       </div>
-      <div className="px-3 pt-2 text-xs text-on-board-muted/70">本机单用户版 v0.2</div>
+      <div className="px-3 pt-2 text-xs text-on-board-muted/70">本机单用户版 v0.3.1</div>
       <ResizeHandle />
     </aside>
   )

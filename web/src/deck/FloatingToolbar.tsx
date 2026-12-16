@@ -4,6 +4,7 @@ import { api } from '@/api/client'
 import type { SlideElement, TextStyle } from '@/api/types'
 import { displayFont, fontFamilies, useFonts } from '@/components/FontLoader'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, Popover, PopoverContent, PopoverTrigger } from '@/components/ui/overlay'
+import { applyStyle } from '@/lib/richtext'
 import { cn } from '@/lib/utils'
 import { useDeck } from '@/store/deck'
 
@@ -16,6 +17,9 @@ export function FloatingToolbar({ el, slideId }: { el: SlideElement; slideId: st
   const fonts = useFonts((s) => s.fonts)
   const file = useRef<HTMLInputElement>(null)
   const patchText = (p: Partial<TextStyle>, key?: string) => updateElement(slideId, el.id, (x) => ({ ...x, text: { ...x.text!, ...p } }), key)
+  // size / colour / bold / font apply to the whole box and override local styles (task doc 5.4)
+  const styleText = (s: { size?: number; color?: string; bold?: boolean; font?: string }, key?: string) =>
+    updateElement(slideId, el.id, (x) => ({ ...x, text: applyStyle(x.text!, s) }), key)
   const remove = () => { commit((d) => { const s = d.slides[current]; s.elements = s.elements.filter((x) => x.id !== el.id); return d }); select(null) }
   const palette = deck ? [...new Set(Object.values(deck.theme.palette))] : []
   const stop = (e: React.PointerEvent) => e.stopPropagation()
@@ -36,15 +40,15 @@ export function FloatingToolbar({ el, slideId }: { el: SlideElement; slideId: st
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start" className="max-h-80 overflow-y-auto">
               {fontFamilies(fonts).map((f) => (
-                <DropdownMenuItem key={f.family} onSelect={() => patchText({ font: f.family })} style={{ fontFamily: `'${f.family}'` }}>{f.display_name}</DropdownMenuItem>
+                <DropdownMenuItem key={f.family} onSelect={() => styleText({ font: f.family })} style={{ fontFamily: `'${f.family}'` }}>{f.display_name}</DropdownMenuItem>
               ))}
             </DropdownMenuContent>
           </DropdownMenu>
           <div className="mx-1 h-5 w-px bg-line" />
-          <Btn title="缩小字号" onClick={() => patchText({ size: Math.max(8, el.text!.size - 2) }, `size:${el.id}`)}><Minus size={13} /></Btn>
+          <Btn title="缩小字号" onClick={() => styleText({ size: Math.max(8, el.text!.size - 2) }, `size:${el.id}`)}><Minus size={13} /></Btn>
           <input aria-label="字号" className="h-8 w-10 rounded border border-transparent text-center text-[13px] outline-none hover:border-line focus:border-line"
-            value={el.text.size} onChange={(e) => { const v = parseInt(e.target.value); if (v >= 6 && v <= 200) patchText({ size: v }, `size:${el.id}`) }} />
-          <Btn title="放大字号" onClick={() => patchText({ size: Math.min(200, el.text!.size + 2) }, `size:${el.id}`)}><Plus size={13} /></Btn>
+            value={el.text.size} onChange={(e) => { const v = parseInt(e.target.value); if (v >= 6 && v <= 200) styleText({ size: v }, `size:${el.id}`) }} />
+          <Btn title="放大字号" onClick={() => styleText({ size: Math.min(200, el.text!.size + 2) }, `size:${el.id}`)}><Plus size={13} /></Btn>
           <div className="mx-1 h-5 w-px bg-line" />
           <Popover>
             <PopoverTrigger title="颜色" className="flex h-8 items-center gap-1 rounded-md px-1.5 hover:bg-paper cursor-pointer">
@@ -53,13 +57,13 @@ export function FloatingToolbar({ el, slideId }: { el: SlideElement; slideId: st
             <PopoverContent align="start" className="w-auto p-3" onPointerDown={stop}>
               <div className="mb-2 text-xs text-graphite">模板配色</div>
               <div className="flex gap-2">
-                {palette.map((c) => <button key={c} title={c} onClick={() => patchText({ color: c })} className={cn('h-6 w-6 rounded-full border border-line cursor-pointer', c === el.text!.color && 'ring-2 ring-primary ring-offset-1')} style={{ background: c }} />)}
-                {['#FFFFFF', '#000000'].map((c) => <button key={c} title={c} onClick={() => patchText({ color: c })} className="h-6 w-6 rounded-full border border-line cursor-pointer" style={{ background: c }} />)}
+                {palette.map((c) => <button key={c} title={c} onClick={() => styleText({ color: c })} className={cn('h-6 w-6 rounded-full border border-line cursor-pointer', c === el.text!.color && 'ring-2 ring-primary ring-offset-1')} style={{ background: c }} />)}
+                {['#FFFFFF', '#000000'].map((c) => <button key={c} title={c} onClick={() => styleText({ color: c })} className="h-6 w-6 rounded-full border border-line cursor-pointer" style={{ background: c }} />)}
               </div>
-              <label className="mt-3 flex items-center gap-2 text-xs text-graphite">自定义 <input type="color" value={el.text.color.slice(0, 7)} onChange={(e) => patchText({ color: e.target.value.toUpperCase() }, `color:${el.id}`)} /></label>
+              <label className="mt-3 flex items-center gap-2 text-xs text-graphite">自定义 <input type="color" value={el.text.color.slice(0, 7)} onChange={(e) => styleText({ color: e.target.value.toUpperCase() }, `color:${el.id}`)} /></label>
             </PopoverContent>
           </Popover>
-          <Btn title="加粗" active={el.text.bold} onClick={() => patchText({ bold: !el.text!.bold })}><Bold size={15} /></Btn>
+          <Btn title="加粗" active={el.text.bold} onClick={() => styleText({ bold: !el.text!.bold })}><Bold size={15} /></Btn>
           <Btn title="左对齐" active={el.text.align === 'left'} onClick={() => patchText({ align: 'left' })}><AlignLeft size={15} /></Btn>
           <Btn title="居中" active={el.text.align === 'center'} onClick={() => patchText({ align: 'center' })}><AlignCenter size={15} /></Btn>
           <Btn title="右对齐" active={el.text.align === 'right'} onClick={() => patchText({ align: 'right' })}><AlignRight size={15} /></Btn>

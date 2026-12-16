@@ -100,3 +100,20 @@ def fit_text(paras: list[str], family: str, bold: bool, max_w: float, max_h: flo
         if ok or size <= size_min:
             return Fit(size, h, n, ok)
         size = max(size_min, size - 2)
+
+
+def text_height(t: dict, max_w: float) -> tuple[float, int]:
+    """Height and line count of a whole text box (a TextStyle dict with its paragraphs), paragraph by paragraph
+    (v0.3.1 task doc 5.1): each paragraph may override size / font / bold / line_height and set space_before.
+    A paragraph with any bold run is measured as bold (can only over-estimate). Without the new fields the result
+    equals paragraphs_height()."""
+    total, lines = 0.0, 0
+    for i, p in enumerate(t["paragraphs"]):
+        size = p.get("size", t["size"])
+        bold = bool(p.get("bold", t.get("bold", False)) or any(r.get("bold") for r in p.get("runs") or []))
+        w = max_w - (BULLET_INDENT_EM * size if p.get("bullet") else 0)
+        n = len(wrap(p["text"], p.get("font", t["font"]), bold, size, w))
+        gap = 0.0 if i == 0 else p["space_before"] if "space_before" in p else (BULLET_GAP_EM * size if p.get("bullet") else 0.0)
+        total += n * p.get("line_height", t["line_height"]) * size + gap
+        lines += n
+    return total, lines

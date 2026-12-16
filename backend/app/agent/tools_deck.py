@@ -1,13 +1,16 @@
 """Deck generation and modification tools (task doc 9.2 / 9.3)."""
 import json
 
-from ..layout.engine import layout_slide, section_indices, theme_for
+from ..layout import richtext
+from ..layout import free as free_layout
+from ..layout.engine import compose_free, free_frame, layout_slide, section_indices, theme_for
 from ..models import Asset, Conversation, DeckVersion, new_id
-from ..schemas.content import SLIDE_CONTENT_SCHEMA, too_little, validate
+from ..schemas.content import SLIDE_CONTENT_SCHEMA, split_problems, too_little, validate
 from ..services import deck_ops
+from ..services import free_design as fd
 from ..services.assets import asset_url
 from ..services.fonts import families, manifest
-from ..services.templates import PLAIN_ID, load_template, template_dir
+from ..services.templates import PLAIN_ID, deck_template, load_template, template_dir
 from ..store import add_message
 from .tools import ToolContext, obj, tool
 
@@ -32,7 +35,7 @@ def load_deck(ctx: ToolContext) -> dict:
 
 
 def template_of(deck: dict) -> dict:
-    return load_template(deck.get("template_id"))
+    return deck_template(deck)
 
 
 def commit(ctx: ToolContext, deck: dict, label: str, changed: list[str]) -> None:
@@ -61,6 +64,88 @@ def relayout(ctx: ToolContext, deck: dict, content: dict, slide_id: str, index: 
     sec = section_indices(contents)[min(index, len(contents) - 1)]
     t = template_of(deck)
     return layout_slide(content, t, deck["theme"], images_for(ctx, [content]), sec, slide_id, page_index=index + 1)
+
+
+# ------------------------------------------------------------------------------------------------- HTML free design (v0.3.1)
+def is_html(deck: dict | None) -> bool:
+    return bool(deck) and deck.get("gen_mode") == "html"
+
+
+def html_pages(ctx: ToolContext, contents: list[dict], images: dict, tpl: dict, theme: dict, style_brief: str, ids: list[str],
+               tool: str, on_ready=None, old: list[dict] | None = None, defer: set[int] | None = None) -> tuple[list[dict] | None, list[dict], int]:
+    """Lay out every page with the engine (the fallback), design the pages free_frame() accepts, and hand pages to
+    on_ready(index, slide) in page order as soon as they are final. old[i] (optional) is the page's current version: a
+    model-designed page with the same design hint is edited in place. Pages in defer (short fields too long) get the engine
+    page marked pending_design and no design call; update_slide designs them once fixed. Returns (slides or None when the
+    user stopped, fallback list, number of model-designed pages)."""
+    sec = section_indices(contents)
+    fallbacks = [layout_slide(c, tpl, theme, images, sec[i], ids[i], page_index=i + 1) for i, c in enumerate(contents)]
+    for i in defer or ():
+        fallbacks[i]["pending_design"] = True
+    frames, jobs = {}, []
+    for i, c in enumerate(contents):
+        if i in (defer or ()):
+            continue
+        fr = free_frame(c, tpl, theme, images, sec[i], i + 1)
+        if fr is None:
+            continue
+        frames[i] = fr
+        cur = None
+        o = (old or [None] * len(contents))[i]
+        if o and o.get("free") and (o.get("content") or {}).get("design") == c.get("design"):
+            cur = free_layout.to_html(o["elements"], o["free"]["body"])
+        jobs.append(fd.Job(i, c, fr, fd.page_images(c, images, tpl, theme), images, sec[i], current_html=cur))
+    slides: list[dict | None] = [None if i in frames else fallbacks[i] for i in range(len(contents))]
+    fallback: list[dict] = []
+    state = {"next": 0, "done": 0}
+
+    def flush():
+        while state["next"] < len(slides) and slides[state["next"]] is not None:
+            if on_ready:
+                on_ready(state["next"], slides[state["next"]])
+            state["next"] += 1
+
+    def on_done(i: int, r: dict):
+        state["done"] += 1
+        if r.get("elements"):
+            slides[i] = compose_free(frames[i], r["elements"], contents[i], ids[i])
+        else:
+            slides[i] = fallbacks[i]
+            fallback.append({"page": i + 1, "slide_id": ids[i], "reason": r.get("reason") or "设计失败"})
+        ctx.emit("tool_progress", {"name": tool, "label": f"正在设计 {state['done']} / {len(jobs)} 页"})
+        flush()
+
+    flush()
+    if jobs:
+        ctx.emit("tool_progress", {"name": tool, "label": f"正在设计 0 / {len(jobs)} 页"})
+        fd.design_pages(jobs, style_brief, conv_id=ctx.conv.id, cancelled=ctx.cancelled, on_done=on_done)
+    if ctx.cancelled():
+        return None, fallback, 0
+    flush()
+    fallback.sort(key=lambda f: f["page"])
+    return slides, fallback, sum(1 for s in slides if s.get("free"))
+
+
+def design_one(ctx: ToolContext, deck: dict, content: dict, slide_id: str, index: int, old: dict | None) -> tuple[dict, str | None]:
+    """One page of an HTML deck: model design when possible, else the engine page. Returns (slide, fallback reason)."""
+    contents = [s.get("content") or {} for s in deck["slides"]]
+    contents[index] = content
+    sec = section_indices(contents)[index]
+    tpl, images = template_of(deck), images_for(ctx, [content])
+    fr = free_frame(content, tpl, deck["theme"], images, sec, index + 1)
+    fb = layout_slide(content, tpl, deck["theme"], images, sec, slide_id, page_index=index + 1)
+    if fr is None:
+        return fb, None
+    cur = None
+    if old and old.get("free") and (old.get("content") or {}).get("design") == content.get("design"):
+        cur = free_layout.to_html(old["elements"], old["free"]["body"])
+    cover = next((s for s in deck["slides"] if s.get("layout") == "cover" and s.get("free")), None)
+    ref = free_layout.to_html(cover["elements"], cover["free"]["body"]) if (cover and fr["kind"] == "full" and content.get("layout") != "cover") else None
+    job = fd.Job(index, content, fr, fd.page_images(content, images, tpl, deck["theme"]), images, sec, current_html=cur)
+    r = fd.design_pages([job], (deck.get("style") or {}).get("brief", ""), conv_id=ctx.conv.id, cancelled=ctx.cancelled, cover_html=ref)[index]
+    if r.get("elements"):
+        return compose_free(fr, r["elements"], content, slide_id), None
+    return fb, r.get("reason") or "设计失败"
 
 
 def find(deck: dict, slide_id: str) -> int:
@@ -103,11 +188,15 @@ def write_slides(ctx: ToolContext, args: dict):
     if not contents:
         return {"error": "slides 是空的"}
     assets = known_asset_ids(ctx, contents)
-    problems = [{"page": i + 1, "problems": p} for i, c in enumerate(contents) if (p := validate(c, assets))]
-    if problems:  # hard problems only; overflow and "too little" are reported after saving
+    checked = [split_problems(validate(c, assets)) for c in contents]
+    problems = [{"page": i + 1, "problems": hard} for i, (hard, _) in enumerate(checked) if hard]
+    if problems:  # hard problems only (missing fields, unknown layout, missing picture ...); the rest is reported after saving
         return {"error": "有页面不符合要求，整份没有保存。请修改后重新调用 write_slides。", "problems": problems}
+    too_long = {i: long for i, (_, long) in enumerate(checked) if long}  # short fields over the limit: saved, fixed afterwards (round 8)
     conv: Conversation = ctx.conv
     outline = Conversation.loads(conv.outline_json) or {}
+    if (conv.gen_mode or "template") == "html":
+        return write_slides_html(ctx, args, contents, outline, too_long)
     tid = conv.template_id or outline.get("template_id") or PLAIN_ID
     if tid != PLAIN_ID and template_dir(tid) is None:
         tid = PLAIN_ID
@@ -144,6 +233,65 @@ def write_slides(ctx: ToolContext, args: dict):
         out["overflow"] = note
     if thin:
         out["too_little"] = thin
+    if too_long:
+        out["too_long"] = too_long_note(slides, too_long, html=False)
+    return out
+
+
+def too_long_note(slides: list[dict], too_long: dict[int, list[str]], html: bool) -> dict:
+    """Pages saved with a short field over its limit, for the agent to fix with update_slide only on these pages."""
+    pages = [{"page": i + 1, "slide_id": slides[i]["id"], "problems": list(p)} for i, p in sorted(too_long.items())]
+    hint = "以下页面有字段超长，已经照常保存。请只对这几页调用 update_slide，把列出的字段缩短到上限以内，其他页面不用动。"
+    if html:
+        hint += "这几页先用了固定版式，没有做设计；改完后会由模型设计。"
+    return {"note": hint, "pages": pages}
+
+
+def write_slides_html(ctx: ToolContext, args: dict, contents: list[dict], outline: dict, too_long: dict | None = None) -> dict:
+    """write_slides for HTML free design (task doc 10.2): style call, engine fallback for every page, model design for the
+    pages that can be designed, slide_ready in page order."""
+    conv: Conversation = ctx.conv
+    ctx.emit("tool_progress", {"name": "write_slides", "label": "正在确定风格"})
+    style, info = fd.call_style(outline, conv_id=conv.id)
+    deck_id = conv.deck_id or new_id()
+    title = args.get("title") or outline.get("title") or conv.title
+    meta = {"title": title, "template_id": PLAIN_ID, "gen_mode": "html", "theme": fd.theme_of(style),
+            "style": {"brief": style["brief"], "card": style["card"], "cover_bg": style.get("cover_bg") or ""}}
+    tpl = deck_template(meta)
+    images = images_for(ctx, contents)
+    ids = [new_id()[:10] for _ in contents]
+
+    def ready(i: int, s: dict):
+        ctx.emit("slide_ready", {"deck_id": deck_id, "index": i, "slide": s, **({"deck": {"id": deck_id, **meta}} if i == 0 else {})})
+
+    too_long = too_long or {}
+    slides, fallback, n_free = html_pages(ctx, contents, images, tpl, meta["theme"], style["brief"], ids, "write_slides", ready,
+                                          defer=set(too_long))
+    if slides is None:
+        return {"error": "用户已停止"}
+    deck = {"id": deck_id, **meta, "slides": slides}
+    thin = thin_note(list(enumerate(slides)))
+    if conv.deck_id:
+        commit(ctx, deck, f"重新生成 {len(slides)} 页", [s["id"] for s in slides])
+    else:
+        deck_ops.create_deck(ctx.db, conv, deck, label=f"agent 生成 {len(slides)} 页")
+        ctx.emit("deck_updated", {"deck_id": deck_id, "version_id": None, "changed_slide_ids": [s["id"] for s in slides]})
+    conv.stage = "ready"
+    conv.gen_mode, conv.template_id = "html", None
+    ctx.db.commit()
+    add_message(ctx.db, conv.id, "assistant", "deck_card", {"deck_id": deck_id, "title": title, "pages": len(slides)})
+    out = {"ok": True, "deck_id": deck_id, "pages": len(slides), "gen_mode": "html", "style": style["brief"], "free_pages": n_free,
+           "fallback": fallback,
+           "slides": [{"index": i + 1, "slide_id": s["id"], "layout": s["layout"], "free": bool(s.get("free"))} for i, s in enumerate(slides)]}
+    if info.get("error"):
+        out["style_note"] = "风格调用失败，用了默认风格（白底蓝色）。"
+    note = overflow_note(list(enumerate(slides)))
+    if note:
+        out["overflow"] = note
+    if thin:
+        out["too_little"] = thin
+    if too_long:
+        out["too_long"] = too_long_note(slides, too_long, html=True)
     return out
 
 
@@ -154,9 +302,10 @@ def _has_deck(ctx: ToolContext) -> bool:
 @tool("get_deck", "查看当前 PPT 每页的 slide_id、页码、版式和标题。", obj({}), "查看 PPT", available=_has_deck)
 def get_deck(ctx: ToolContext, args: dict):
     d = load_deck(ctx)
-    return {"title": d["title"], "template_id": d.get("template_id"), "fonts": d["theme"]["fonts"],
-            "slides": [{"index": i + 1, "slide_id": s["id"], "layout": s["layout"], "title": (s.get("content") or {}).get("title", "")}
-                       for i, s in enumerate(d["slides"])]}
+    return {"title": d["title"], "template_id": d.get("template_id"), "gen_mode": d.get("gen_mode") or "template",
+            "style": (d.get("style") or {}).get("brief"), "fonts": d["theme"]["fonts"],
+            "slides": [{"index": i + 1, "slide_id": s["id"], "layout": s["layout"], "title": (s.get("content") or {}).get("title", ""),
+                        "free": bool(s.get("free"))} for i, s in enumerate(d["slides"])]}
 
 
 def element_summary(e: dict) -> dict:
@@ -175,8 +324,8 @@ def get_slide(ctx: ToolContext, args: dict):
     d = load_deck(ctx)
     i = find(d, args["slide_id"])
     s = d["slides"][i]
-    return {"index": i + 1, "slide_id": s["id"], "layout": s["layout"], "content": s.get("content"), "notes": s.get("notes"),
-            "elements": [element_summary(e) for e in s["elements"]]}
+    return {"index": i + 1, "slide_id": s["id"], "layout": s["layout"], "free": bool(s.get("free")), "content": s.get("content"),
+            "notes": s.get("notes"), "elements": [element_summary(e) for e in s["elements"]]}
 
 
 def _page_label(ctx, a, verb):
@@ -186,8 +335,10 @@ def _page_label(ctx, a, verb):
         return f"{verb}页面"
 
 
-@tool("update_slide", "用新的完整 content 重新排版一页（首选的修改方式）。content 要包含这一页全部内容和 notes。",
-      obj({"slide_id": {"type": "string"}, "content": SLIDE_CONTENT_SCHEMA}, ["slide_id", "content"]),
+@tool("update_slide", "用新的完整 content 重新排版一页（首选的修改方式）。content 要包含这一页全部内容和 notes。"
+      "HTML 自由设计的 PPT：mode=free 由模型设计这一页（默认沿用这一页现在的方式），mode=engine 改用固定版式。",
+      obj({"slide_id": {"type": "string"}, "content": SLIDE_CONTENT_SCHEMA,
+           "mode": {"type": "string", "enum": ["engine", "free"], "description": "只用于 HTML 自由设计的 PPT"}}, ["slide_id", "content"]),
       lambda a, c: _page_label(c, a, "修改"), available=_has_deck)
 def update_slide(ctx: ToolContext, args: dict):
     d = load_deck(ctx)
@@ -196,13 +347,24 @@ def update_slide(ctx: ToolContext, args: dict):
     errs = validate(content, known_asset_ids(ctx, [content]))
     if errs:
         return {"error": "内容不符合要求：" + "；".join(errs)}
-    s = relayout(ctx, d, content, args["slide_id"], i)
+    mode = args.get("mode")
+    reason = None
+    if not is_html(d):
+        if mode == "free":
+            return {"error": "这份 PPT 是模板方式，不能让模型单独设计一页。要先用 set_deck_style（gen_mode=html）把整份改成 HTML 自由设计。"}
+        s = relayout(ctx, d, content, args["slide_id"], i)
+    elif (mode or ("free" if d["slides"][i].get("free") or d["slides"][i].get("pending_design") else "engine")) == "free":
+        s, reason = design_one(ctx, d, content, args["slide_id"], i, d["slides"][i])
+    else:
+        s = relayout(ctx, d, content, args["slide_id"], i)
     if d["slides"][i].get("thin_noted"):
         s["thin_noted"] = True
     d["slides"][i] = s
     thin = thin_note([(i, s)])
     commit(ctx, d, f"修改第 {i + 1} 页", [s["id"]])
-    out = {"ok": True, "index": i + 1, "slide_id": s["id"]}
+    out = {"ok": True, "index": i + 1, "slide_id": s["id"], "free": bool(s.get("free"))}
+    if reason:
+        out["fallback_reason"] = reason
     if s.get("overflow"):
         out["overflow"] = overflow_note([(i, s)])
     if thin:
@@ -253,18 +415,20 @@ def patch_elements(ctx: ToolContext, args: dict):
             errors.append(f"{kind}: 没有元素 {eid}")
             continue
         if kind == "set_text" and e.get("text"):
-            bullet = any(p.get("bullet") for p in e["text"]["paragraphs"])
-            e["text"]["paragraphs"] = [{"text": t, "bullet": bullet} for t in op.get("paragraphs") or [op.get("text", "")]]
+            old = [p["text"] for p in e["text"]["paragraphs"]]
+            e["text"]["paragraphs"] = richtext.set_text(e["text"], op.get("paragraphs") or [op.get("text", "")])
+            if s.get("free") and s.get("content") is not None:  # model-designed page: keep content in step (task doc 5.5)
+                changes = {o: p["text"] for o, p in zip(old, e["text"]["paragraphs"]) if o and o != p["text"]}
+                s["content"] = richtext.sync_content(s["content"], changes)
         elif kind == "set_style" and e.get("text"):
+            fam = None
             if op.get("font"):
                 fam = resolve_family(op["font"])
                 if fam is None:
                     errors.append(f"字体 {op['font']} 不在字体库里")
-                else:
-                    e["text"]["font"] = fam
-            for k in ("size", "color", "bold", "align"):
-                if op.get(k) is not None:
-                    e["text"][k] = op[k]
+            richtext.apply_style(e["text"], size=op.get("size"), color=op.get("color"), bold=op.get("bold"), font=fam)
+            if op.get("align") is not None:
+                e["text"]["align"] = op["align"]
         elif kind == "set_box":
             for k in ("x", "y", "w", "h"):
                 if op.get(k) is not None:
@@ -300,10 +464,15 @@ def add_slide(ctx: ToolContext, args: dict):
         return {"error": "内容不符合要求：" + "；".join(errs)}
     idx = find(d, args["after_slide_id"]) + 1 if args.get("after_slide_id") else 0
     d["slides"].insert(idx, {"id": "tmp", "content": content, "layout": content["layout"], "elements": [], "background": {}, "notes": ""})
-    s = relayout(ctx, d, content, new_id()[:10], idx)
+    reason = None
+    if is_html(d):
+        s, reason = design_one(ctx, d, content, new_id()[:10], idx, None)
+    else:
+        s = relayout(ctx, d, content, new_id()[:10], idx)
     d["slides"][idx] = s
     commit(ctx, d, f"新增第 {idx + 1} 页", [s["id"]])
-    return {"ok": True, "index": idx + 1, "slide_id": s["id"], **({"overflow": overflow_note([(idx, s)])} if s.get("overflow") else {})}
+    return {"ok": True, "index": idx + 1, "slide_id": s["id"], **({"overflow": overflow_note([(idx, s)])} if s.get("overflow") else {}),
+            **({"free": bool(s.get("free"))} if is_html(d) else {}), **({"fallback_reason": reason} if reason else {})}
 
 
 @tool("delete_slide", "删除一页。", obj({"slide_id": {"type": "string"}}, ["slide_id"]), lambda a, c: _page_label(c, a, "删除"), available=_has_deck)
@@ -329,27 +498,71 @@ def move_slide(ctx: ToolContext, args: dict):
     return {"ok": True}
 
 
-@tool("set_deck_style", "整份换模板或标题/正文字体，所有页面按各自 content 重新排版。",
-      obj({"template_id": {"type": "string"}, "title_font": {"type": "string"}, "body_font": {"type": "string"}}),
+@tool("set_deck_style", "整份换模板或标题/正文字体，所有页面按各自 content 重新排版。HTML 自由设计：style_brief 重新确定风格并重新设计所有页面；"
+      "gen_mode=html 把模板方式的 PPT 改成 HTML 自由设计；给 template_id 或 gen_mode=template 把 HTML 自由设计的 PPT 改成模板方式。",
+      obj({"template_id": {"type": "string"}, "title_font": {"type": "string"}, "body_font": {"type": "string"},
+           "gen_mode": {"type": "string", "enum": ["template", "html"]}, "style_brief": {"type": "string", "description": "一句话的风格说明"}}),
       "调整整体风格", available=_has_deck)
 def set_deck_style(ctx: ToolContext, args: dict):
     d = load_deck(ctx)
-    tid = args.get("template_id") or d.get("template_id") or PLAIN_ID
-    if tid != PLAIN_ID and template_dir(tid) is None:
-        return {"error": f"模板 {tid} 不存在"}
-    t = load_template(tid)
+    if args.get("template_id") and args.get("gen_mode") == "html":
+        return {"error": "template_id 和 gen_mode=html 不能同时给：HTML 自由设计不使用模板。"}
     tf, bf = resolve_family(args.get("title_font")), resolve_family(args.get("body_font"))
     if (args.get("title_font") and not tf) or (args.get("body_font") and not bf):
         return {"error": "字体不在字体库里。可用：" + "、".join(sorted({f"{f['display_name']}({f['family']})" for f in manifest()}))}
-    base = theme_for(t) if args.get("template_id") else d["theme"]
-    theme = {"palette": dict(t["palette"]) if args.get("template_id") else base["palette"],
+    to_html_mode = args.get("gen_mode") == "html" or (is_html(d) and not args.get("template_id") and args.get("gen_mode") != "template")
+    if to_html_mode:
+        return restyle_html(ctx, d, args, tf, bf)
+    tid = args.get("template_id") or (PLAIN_ID if is_html(d) else d.get("template_id")) or PLAIN_ID
+    if tid != PLAIN_ID and template_dir(tid) is None:
+        return {"error": f"模板 {tid} 不存在"}
+    t = load_template(tid)
+    switched = is_html(d)
+    base = theme_for(t) if (args.get("template_id") or switched) else d["theme"]
+    theme = {"palette": dict(t["palette"]) if (args.get("template_id") or switched) else base["palette"],
              "fonts": {"title": tf or base["fonts"]["title"], "body": bf or base["fonts"]["body"]}}
     contents = [s.get("content") or {} for s in d["slides"]]
     images = images_for(ctx, contents)
     sec = section_indices(contents)
     d["slides"] = [layout_slide(c, t, theme, images, sec[i], d["slides"][i]["id"], page_index=i + 1) for i, c in enumerate(contents)]
     d["template_id"], d["theme"] = tid, theme
+    if switched:  # HTML free design -> template mode (task doc 10.3)
+        d.pop("gen_mode", None)
+        d.pop("style", None)
+        ctx.conv.gen_mode = "template"
     ctx.conv.template_id = tid
     commit(ctx, d, "调整整体风格", [s["id"] for s in d["slides"]])
-    return {"ok": True, "template_id": tid, "fonts": theme["fonts"],
+    return {"ok": True, "template_id": tid, "gen_mode": "template", "fonts": theme["fonts"],
             **({"overflow": n} if (n := overflow_note(list(enumerate(d["slides"])))) else {})}
+
+
+def restyle_html(ctx: ToolContext, d: dict, args: dict, tf: str | None, bf: str | None) -> dict:
+    """HTML free design for the whole deck: a new style (or only new fonts), then every page designed again (10.3)."""
+    outline = Conversation.loads(ctx.conv.outline_json) or {"title": d.get("title", "")}
+    if is_html(d) and not args.get("style_brief") and (tf or bf):  # fonts only: no style call
+        style = {"brief": (d.get("style") or {}).get("brief", ""), "palette": dict(d["theme"]["palette"]),
+                 "fonts": dict(d["theme"]["fonts"]), "card": (d.get("style") or {}).get("card"),
+                 "cover_bg": (d.get("style") or {}).get("cover_bg") or ""}  # keep a separate cover colour (round 9)
+        info = {}
+    else:
+        ctx.emit("tool_progress", {"name": "set_deck_style", "label": "正在确定风格"})
+        style, info = fd.call_style(outline, style_brief=args.get("style_brief") if args.get("style_brief") is not None else (d.get("style") or {}).get("brief"),
+                                    conv_id=ctx.conv.id)
+    if tf:
+        style["fonts"]["title"] = tf
+    if bf:
+        style["fonts"]["body"] = bf
+    d.update(template_id=PLAIN_ID, gen_mode="html", theme=fd.theme_of(style), style={"brief": style["brief"], "card": style["card"], "cover_bg": style.get("cover_bg") or ""})
+    contents = [s.get("content") or {} for s in d["slides"]]
+    images = images_for(ctx, contents)
+    slides, fallback, n_free = html_pages(ctx, contents, images, deck_template(d), d["theme"], style["brief"],
+                                          [s["id"] for s in d["slides"]], "set_deck_style")
+    if slides is None:
+        return {"error": "用户已停止"}
+    d["slides"] = slides
+    ctx.conv.gen_mode, ctx.conv.template_id = "html", None
+    commit(ctx, d, "重新设计整份 PPT", [s["id"] for s in slides])
+    out = {"ok": True, "gen_mode": "html", "style": style["brief"], "fonts": d["theme"]["fonts"], "free_pages": n_free, "fallback": fallback}
+    if info.get("error"):
+        out["style_note"] = "风格调用失败，用了默认风格（白底蓝色）。"
+    return out

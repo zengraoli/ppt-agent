@@ -18,6 +18,7 @@ class MessageIn(BaseModel):
     annotations: list[dict] | None = None
     snapshots: list[dict] | None = None
     template_id: str | None = None
+    gen_mode: str | None = None  # template | html, chosen on the home page (v0.3.1)
     retry: bool = False
 
 

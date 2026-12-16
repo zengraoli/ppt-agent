@@ -71,28 +71,41 @@ def _add_text(slide, el: dict) -> None:
     tf.margin_left = tf.margin_right = tf.margin_top = tf.margin_bottom = 0
     tf.vertical_anchor = ANCHOR.get(t.get("valign", "top"), MSO_ANCHOR.TOP)
     for i, para in enumerate(t["paragraphs"]):
+        # paragraph fields override the box's TextStyle; runs carry local bold / colour (v0.3.1 task doc 4.1, 5.1)
+        size = para.get("size", t["size"])
+        color = para.get("color", t.get("color", "#000000"))
+        bold = para.get("bold", t.get("bold"))
+        family = para.get("font", t["font"])
         p = tf.paragraphs[0] if i == 0 else tf.add_paragraph()
         p.alignment = ALIGN.get(t.get("align", "left"), PP_ALIGN.LEFT)
-        p.line_spacing = Pt(t.get("line_height", 1.4) * size * 0.75)
+        p.line_spacing = Pt(para.get("line_height", t.get("line_height", 1.4)) * size * 0.75)
         p.space_after = Pt(0)
-        p.space_before = Pt(BULLET_GAP_EM * size * 0.75 if i > 0 and para.get("bullet") else 0)
+        if i > 0 and "space_before" in para:
+            p.space_before = Pt(para["space_before"] * 0.75)
+        else:
+            p.space_before = Pt(BULLET_GAP_EM * size * 0.75 if i > 0 and para.get("bullet") else 0)
         ppr = p._p.get_or_add_pPr()
+        ppr.set("hangingPunct", "0")  # WPS / PowerPoint would hang closing punctuation past the edge; the browser wraps (v0.3.1 5.1)
+        runs = para.get("runs") or [{"text": para["text"]}]
         if para.get("bullet"):
             ind = round(BULLET_INDENT_EM * size * PX)
             ppr.set("marL", str(ind))
             ppr.set("indent", str(-ind))
+            if any(r.get("color") for r in runs):  # the bullet keeps the paragraph colour, not the first run's
+                etree.SubElement(etree.SubElement(ppr, qn("a:buClr")), qn("a:srgbClr"), val=color.lstrip("#")[:6].upper())
             etree.SubElement(ppr, qn("a:buFont"), typeface="Arial")
             etree.SubElement(ppr, qn("a:buChar"), char="•")
         else:
             etree.SubElement(ppr, qn("a:buNone"))
-        run = p.add_run()
-        run.text = para["text"]
-        f = run.font
-        f.size = Pt(size * 0.75)
-        f.bold = bool(t.get("bold"))
-        f.italic = bool(t.get("italic"))
-        f.color.rgb = rgb(t.get("color", "#000000"))
-        _set_fonts(run, t["font"])
+        for r in runs:
+            run = p.add_run()
+            run.text = r["text"]
+            f = run.font
+            f.size = Pt(size * 0.75)
+            f.bold = bool(r.get("bold", bold))
+            f.italic = bool(t.get("italic"))
+            f.color.rgb = rgb(r.get("color", color))
+            _set_fonts(run, family)
 
 
 def _add_image(slide, el: dict, path: Path) -> None:
@@ -164,9 +177,15 @@ def deck_fonts(deck: dict) -> tuple[dict[str, set], str]:
     for s in deck["slides"]:
         for el in s["elements"]:
             if el["type"] == "text":
-                fam = el["text"]["font"]
-                families.setdefault(fam, set()).add("bold" if el["text"].get("bold") else "regular")
-                used.extend(p["text"] for p in el["text"]["paragraphs"])
+                t = el["text"]
+                for p in t["paragraphs"]:  # paragraph fonts and paragraph / run bold count too (v0.3.1)
+                    pbold = p.get("bold", t.get("bold"))
+                    styles = families.setdefault(p.get("font", t["font"]), set())
+                    for r in p.get("runs") or [{}]:
+                        styles.add("bold" if r.get("bold", pbold) else "regular")
+                if not t["paragraphs"]:
+                    families.setdefault(t["font"], set()).add("bold" if t.get("bold") else "regular")
+                used.extend(p["text"] for p in t["paragraphs"])
     return families, "".join(used)
 
 
