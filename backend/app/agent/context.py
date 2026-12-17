@@ -42,8 +42,14 @@ def file_lines(db: Session, conv_id: str) -> list[str]:
 def state_block(db: Session, conv: Conversation) -> str:
     parts = [f"# 当前状态（系统自动生成，始终最新）\n阶段：{conv.stage}"]
     req = Conversation.loads(conv.requirements_json)
+    hint = (req or {}).pop("style_hint", None) if req else None
     if req:
         parts.append("已确认的要求：" + json.dumps(req, ensure_ascii=False))
+    if hint:
+        parts.append(f"风格参考（来自精品示例）：{hint}")
+    skill = Conversation.loads(conv.skill_json)
+    if skill:
+        parts.append(f"技能：{skill.get('name')}（v{skill.get('version')}）")
     outline = Conversation.loads(conv.outline_json)
     if outline:
         parts.append("已确认的大纲：" + json.dumps(outline, ensure_ascii=False))
@@ -79,6 +85,21 @@ def _slim(name: str, output: str) -> str:
     return output
 
 
+def _page_count_note(outline) -> str:
+    """v0.3.2 17.2: the page count set on the card differs from the pages listed (empty when they agree)."""
+    if not isinstance(outline, dict):
+        return ""
+    listed = sum(len(s.get("slides") or []) for s in outline.get("sections") or [] if isinstance(s, dict))
+    want = outline.get("page_count")
+    if not isinstance(want, int) or want == listed:
+        return ""
+    if want > listed:
+        return (f"\n注意：我把页数定为 {want} 页，上面只列了 {listed} 页。请按 {want} 页生成，多出的 {want - listed} 页由你补在合适的位置，"
+                "封面、目录和结束页不重复。")
+    return (f"\n注意：我把页数定为 {want} 页，上面列了 {listed} 页。请按 {want} 页生成，合并或删掉最不重要的 {listed - want} 页，"
+            "封面、目录和结束页保留。")
+
+
 def user_text(m: Message) -> str:
     c = m.content
     if m.kind == "text":
@@ -91,7 +112,9 @@ def user_text(m: Message) -> str:
             f"\n补充：{c['text']}" if c.get("text") else "")
     if m.kind == "outline_approval":
         return ("我确认了大纲（以这里为准，可能有我的修改），请开始生成：\n" + json.dumps(c.get("outline"), ensure_ascii=False)
-                + (f"\n补充：{c['text']}" if c.get("text") else ""))
+                + _page_count_note(c.get("outline")) + (f"\n补充：{c['text']}" if c.get("text") else ""))
+    if m.kind == "approval_withdrawn":
+        return "我撤回了对大纲的确认，先不要生成。等我修改并重新确认大纲后再开始。"
     if m.kind == "annotations":
         lines = [f"我在页面上做了 {len(c.get('items', []))} 处标注，请按标注修改（只改标注涉及的内容）："]
         for i, a in enumerate(c.get("items", []), 1):
@@ -135,6 +158,10 @@ def history_items(db: Session, conv: Conversation, current_from_seq: int, images
 
 def build_input(db: Session, conv: Conversation, current_from_seq: int, images: list[dict]) -> list[dict]:
     head = [{"role": "developer", "content": state_block(db, conv)}]
+    skill = Conversation.loads(conv.skill_json)
+    if skill:  # v0.3.2 6.3: after the state block, before the summary; SYSTEM itself is never changed
+        from .prompts import SKILL_PREFACE
+        head.append({"role": "developer", "content": SKILL_PREFACE + "\n" + json.dumps(skill, ensure_ascii=False)})
     if conv.summary:
         head.append({"role": "developer", "content": "# 之前对话的摘要（更早的消息已压缩）\n" + conv.summary})
     return head + paired(history_items(db, conv, current_from_seq, images))

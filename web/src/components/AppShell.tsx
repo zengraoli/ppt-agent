@@ -1,4 +1,4 @@
-import { ALargeSmall, Clock, LayoutTemplate, PanelLeftClose, PanelLeftOpen, Plus, Trash2 } from 'lucide-react'
+import { ALargeSmall, BookOpen, Clock, LayoutTemplate, PanelLeftClose, PanelLeftOpen, Plus, Search, Star, Trash2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { api } from '@/api/client'
@@ -6,6 +6,7 @@ import { cn, relativeDay } from '@/lib/utils'
 import { useChat, useConversations } from '@/store/chat'
 import { SIDEBAR_DEFAULT, useSidebar } from '@/store/sidebar'
 import { UI_SCALES, uiZoom, useUi } from '@/store/ui'
+import { SearchDialog } from './SearchDialog'
 import { Popover, PopoverContent, PopoverTrigger } from './ui/overlay'
 
 export function Logo({ compact }: { compact?: boolean }) {
@@ -87,13 +88,16 @@ function ScalePicker() {
   )
 }
 
-function FullSidebar() {
+function FullSidebar({ onSearch }: { onSearch: () => void }) {
   const width = useSidebar((s) => s.width)
   const setCollapsed = useSidebar((s) => s.setCollapsed)
   return (
     <aside data-testid="sidebar" style={{ width }} className="relative flex shrink-0 flex-col border-r border-line bg-board px-3 pb-4 pt-5 text-on-board">
       <div className="flex items-center justify-between">
         <Logo />
+        <div className="flex-1" />
+        <button title="搜索 Ctrl K" aria-label="搜索对话" data-testid="search-button" onClick={onSearch}
+          className="rounded-md p-1.5 text-on-board-muted hover:bg-board-raised hover:text-on-board cursor-pointer"><Search size={16} /></button>
         <button title="收起侧栏" aria-label="收起侧栏" onClick={() => setCollapsed(true)}
           className="rounded-md p-1.5 text-on-board-muted hover:bg-board-raised hover:text-on-board cursor-pointer"><PanelLeftClose size={16} /></button>
       </div>
@@ -104,26 +108,37 @@ function FullSidebar() {
         isActive ? 'bg-board-raised' : 'hover:bg-board-raised/60')}>
         <LayoutTemplate size={16} /> 模板库
       </NavLink>
+      <NavLink to="/skills" className={({ isActive }) => cn('mt-1 flex h-[38px] items-center gap-2 rounded-lg px-3 text-[13px] font-medium',
+        isActive ? 'bg-board-raised' : 'hover:bg-board-raised/60')}>
+        <BookOpen size={16} /> 技能库
+      </NavLink>
+      <NavLink to="/showcase" className={({ isActive }) => cn('mt-1 flex h-[38px] items-center gap-2 rounded-lg px-3 text-[13px] font-medium',
+        isActive ? 'bg-board-raised' : 'hover:bg-board-raised/60')}>
+        <Star size={16} /> 精品示例
+      </NavLink>
       <div className="mt-4 px-3 pb-1 text-xs text-on-board-muted">最近的对话</div>
       <nav className="scrollbar-thin -mr-2 min-h-0 flex-1 space-y-1 overflow-y-auto pr-2"><History /></nav>
       <div className="flex items-center gap-2 px-3 pt-2" data-testid="ui-scale">
         <span className="shrink-0 text-xs text-on-board-muted">界面字号</span>
         <div className="min-w-0 flex-1"><ScalePicker /></div>
       </div>
-      <div className="px-3 pt-2 text-xs text-on-board-muted/70">本机单用户版 v0.3.1</div>
+      <div className="px-3 pt-2 text-xs text-on-board-muted/70">本机单用户版 v0.3.2</div>
       <ResizeHandle />
     </aside>
   )
 }
 
-function Rail() {
+function Rail({ onSearch }: { onSearch: () => void }) {
   const setCollapsed = useSidebar((s) => s.setCollapsed)
   return (
     <aside data-testid="sidebar-rail" className="flex w-16 shrink-0 flex-col items-center gap-2 border-r border-line bg-board py-4 text-on-board">
       <Logo compact />
       <button title="展开侧栏" aria-label="展开侧栏" onClick={() => setCollapsed(false)} className="mt-3 rounded-lg p-2 hover:bg-board-raised cursor-pointer"><PanelLeftOpen size={18} /></button>
+      <button title="搜索 Ctrl K" aria-label="搜索对话" data-testid="search-button" onClick={onSearch} className="rounded-lg p-2 hover:bg-board-raised cursor-pointer"><Search size={18} /></button>
       <Link to="/" title="新对话" className="rounded-lg p-2 hover:bg-board-raised"><Plus size={18} /></Link>
       <Link to="/templates" title="模板库" className="rounded-lg p-2 hover:bg-board-raised"><LayoutTemplate size={18} /></Link>
+      <Link to="/skills" title="技能库" className="rounded-lg p-2 hover:bg-board-raised"><BookOpen size={18} /></Link>
+      <Link to="/showcase" title="精品示例" className="rounded-lg p-2 hover:bg-board-raised"><Star size={18} /></Link>
       <Popover>
         <PopoverTrigger title="历史对话" className="rounded-lg p-2 hover:bg-board-raised cursor-pointer"><Clock size={18} /></PopoverTrigger>
         <PopoverContent side="right" align="start" className="w-64 space-y-1 border-board-raised bg-board p-2 text-on-board">
@@ -149,9 +164,18 @@ export function AppShell() {
   const scale = useUi((s) => s.scale)
   useEffect(() => { useConversations.getState().load() }, [loc.pathname])
   useEffect(() => { if (!inConversation) useChat.setState({ convId: null }) }, [inConversation])
+  const [search, setSearch] = useState(false)
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'k') { e.preventDefault(); setSearch(true) }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
   return (
     <div data-testid="app-shell" className="flex h-full overflow-hidden" style={{ zoom: scale }}>
-      {collapsed ? <Rail /> : <FullSidebar />}
+      {collapsed ? <Rail onSearch={() => setSearch(true)} /> : <FullSidebar onSearch={() => setSearch(true)} />}
+      <SearchDialog open={search} onOpenChange={setSearch} />
       <main className="min-w-0 flex-1"><Outlet /></main>
     </div>
   )

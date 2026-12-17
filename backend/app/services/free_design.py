@@ -3,6 +3,7 @@ retry (7.4), several pages at once (9.5), and the call log data/design_calls.jso
 pure functions in layout/free.py; nothing here touches the database, so it can run in worker threads.
 """
 import concurrent.futures as cf
+import functools
 import json
 import threading
 import time
@@ -33,23 +34,32 @@ def _client():
 
 
 # ================================================================================================== style call (9.1)
+def with_rules(prompt: str, rules: list[str]) -> str:
+    """A prompt with skill rules appended at the end (v0.3.2 6.4 / 6.6); no rules: the prompt unchanged."""
+    return "\n".join([prompt, *rules]) if rules else prompt
+
+
 def default_style() -> dict:
     return {"brief": "默认风格", "palette": dict(PLAIN["palette"]), "fonts": dict(PLAIN["fonts"]), "card": None, "cover_bg": ""}
 
 
-def style_input(outline: dict, style_brief: str | None = None) -> dict:
-    return {"title": outline.get("title", ""), "audience": outline.get("audience", ""), "goal": outline.get("goal", ""),
-            "storyline": outline.get("storyline", ""),
-            "style_brief": (outline.get("style_brief", "") if style_brief is None else style_brief) or "",
-            "fonts": [{"family": f["family"], "name": f["name"], "category": f["category"], "bold": f["bold"]} for f in free.style_fonts()]}
+def style_input(outline: dict, style_brief: str | None = None, notes: str = "") -> dict:
+    out = {"title": outline.get("title", ""), "audience": outline.get("audience", ""), "goal": outline.get("goal", ""),
+           "storyline": outline.get("storyline", ""),
+           "style_brief": (outline.get("style_brief", "") if style_brief is None else style_brief) or "",
+           "fonts": [{"family": f["family"], "name": f["name"], "category": f["category"], "bold": f["bold"]} for f in free.style_fonts()]}
+    if notes:  # v0.3.2 6.4: the skill's visual rules; without a skill the input stays as it was
+        out["skill_notes"] = notes
+    return out
 
 
 def call_style_model(payload: dict) -> dict:
-    from ..agent.prompts import STYLE_PROMPT, STYLE_SCHEMA
+    from ..agent.prompts import SKILL_NOTES_RULE, STYLE_PROMPT, STYLE_SCHEMA
     from .openai_client import text_model
     t0 = time.time()
+    instructions = with_rules(STYLE_PROMPT, [SKILL_NOTES_RULE] if payload.get("skill_notes") else [])
     r = _client().responses.create(
-        model=text_model(), instructions=STYLE_PROMPT, store=False, reasoning={"effort": get_settings().openai_reasoning_effort_design},
+        model=text_model(), instructions=instructions, store=False, reasoning={"effort": get_settings().openai_reasoning_effort_design},
         input=[{"role": "user", "content": [{"type": "input_text", "text": json.dumps(payload, ensure_ascii=False)}]}],
         text={"format": {"type": "json_schema", "name": "deck_style", "schema": STYLE_SCHEMA, "strict": True}})
     return {"raw": json.loads(r.output_text), "seconds": round(time.time() - t0, 1),
@@ -57,10 +67,10 @@ def call_style_model(payload: dict) -> dict:
 
 
 def call_style(outline: dict, style_brief: str | None = None, conv_id: str | None = None,
-               caller: Callable[[dict], dict] | None = None) -> tuple[dict, dict]:
-    """(style, info). On failure the default style is used and info["error"] says why (9.1)."""
+               caller: Callable[[dict], dict] | None = None, notes: str = "") -> tuple[dict, dict]:
+    """(style, info). On failure the default style is used and info["error"] says why (9.1). notes: the skill's visual rules."""
     caller = caller or call_style_model
-    payload = style_input(outline, style_brief)
+    payload = style_input(outline, style_brief, notes)
     try:
         r = caller(payload)
         style, notes = free.sanitize_style(r["raw"], PLAIN["palette"])
@@ -93,7 +103,7 @@ def page_images(content: dict, images: dict, template: dict, theme: dict) -> lis
     return [out]
 
 
-def payload_of(frame: dict, content: dict, style_brief: str, imgs: list[dict], section_index: int = 1) -> dict:
+def payload_of(frame: dict, content: dict, style_brief: str, imgs: list[dict], section_index: int = 1, notes: str = "") -> dict:
     s, b = frame["spec"], frame["body"]
     out = {
         "kind": frame["kind"], "canvas": {"width": b["w"], "height": b["h"]}, "dark": s["dark"], "style": style_brief,
@@ -108,6 +118,8 @@ def payload_of(frame: dict, content: dict, style_brief: str, imgs: list[dict], s
         out["section_index"] = section_index
     if content.get("design"):
         out["design"] = content["design"][:80]
+    if notes:  # v0.3.2 6.4
+        out["skill_notes"] = notes
     return out
 
 
@@ -135,12 +147,15 @@ class Job:
 
 
 def design_page(job: Job, style_brief: str, cover_html: str | None = None, conv_id: str | None = None,
-                caller: Callable[[str, str], dict] | None = None) -> dict:
-    """At most two design calls (7.4). Returns {"elements": [...] | None, "use": 0 | 1 | None, "attempts": [...], "reason"}."""
+                caller: Callable[[str, str], dict] | None = None, skill: dict | None = None) -> dict:
+    """At most two design calls (7.4). Returns {"elements": [...] | None, "use": 0 | 1 | None, "attempts": [...], "reason"}.
+    skill (v0.3.2): {"notes": visual rules, "sparse": bool}; None or empty keeps the input exactly as before."""
     caller = caller or call_design_model
-    from ..agent.prompts import COVER_NOTE, DESIGN_CONTENT, DESIGN_FULL, EDIT_NOTE, RETRY_HEAD, RETRY_KEEP
-    prompt = DESIGN_CONTENT if job.frame["kind"] == "content" else DESIGN_FULL
-    text = json.dumps(payload_of(job.frame, job.content, style_brief, job.imgs, job.section_index), ensure_ascii=False)
+    from ..agent.prompts import COVER_NOTE, DESIGN_CONTENT, DESIGN_FULL, EDIT_NOTE, RETRY_HEAD, RETRY_KEEP, SKILL_NOTES_RULE, SPARSE_RULE
+    notes, sparse = (skill or {}).get("notes") or "", bool((skill or {}).get("sparse"))
+    prompt = with_rules(DESIGN_CONTENT if job.frame["kind"] == "content" else DESIGN_FULL,
+                        ([SKILL_NOTES_RULE] if notes else []) + ([SPARSE_RULE] if sparse else []))
+    text = json.dumps(payload_of(job.frame, job.content, style_brief, job.imgs, job.section_index, notes), ensure_ascii=False)
     if cover_html:
         text += "\n\n" + COVER_NOTE + "\n" + cover_html
     if job.current_html:
@@ -193,7 +208,8 @@ def design_page(job: Job, style_brief: str, cover_html: str | None = None, conv_
 # ================================================================================================== several pages (9.5)
 def design_pages(jobs: list[Job], style_brief: str, *, conv_id: str | None = None, cancelled: Callable[[], bool] = lambda: False,
                  on_done: Callable[[int, dict], None] = lambda i, r: None, caller: Callable[[str, str], dict] | None = None,
-                 cover_html: str | None = None, workers: int | None = None, budget: float | None = None) -> dict[int, dict]:
+                 cover_html: str | None = None, workers: int | None = None, budget: float | None = None,
+                 skill: dict | None = None) -> dict[int, dict]:
     """Design pages concurrently. The cover and all content pages start first; the other full-page designs start when the
     cover is finished (they get its HTML as a reference). Pages not finished within the budget, or when the user stops,
     get {"elements": None, "reason": ...}. on_done(index, result) is called in the caller's thread as pages finish."""
@@ -205,10 +221,11 @@ def design_pages(jobs: list[Job], style_brief: str, *, conv_id: str | None = Non
     later = [j for j in jobs if j.frame["kind"] == "full" and j is not cover]
     first = [j for j in jobs if j not in later]
     ex = cf.ThreadPoolExecutor(max_workers=max(1, workers))
+    page_fn = functools.partial(design_page, skill=skill) if skill else design_page
     try:
-        futs = {ex.submit(design_page, j, style_brief, cover_html if j in later else None, conv_id, caller): j for j in first}
+        futs = {ex.submit(page_fn, j, style_brief, cover_html if j in later else None, conv_id, caller): j for j in first}
         if cover is None and later:
-            futs.update({ex.submit(design_page, j, style_brief, cover_html, conv_id, caller): j for j in later})
+            futs.update({ex.submit(page_fn, j, style_brief, cover_html, conv_id, caller): j for j in later})
             later = []
         while futs:
             if cancelled():
@@ -227,7 +244,7 @@ def design_pages(jobs: list[Job], style_brief: str, *, conv_id: str | None = Non
                 on_done(j.index, r)
                 if j is cover and later:  # the other full pages refer to the cover
                     ref = free.to_html(r["elements"], j.frame["body"]) if r["elements"] else None
-                    futs.update({ex.submit(design_page, k, style_brief, ref, conv_id, caller): k for k in later})
+                    futs.update({ex.submit(page_fn, k, style_brief, ref, conv_id, caller): k for k in later})
                     later = []
         reason = "用户已停止" if cancelled() else "超过总时限"
         for j in jobs:

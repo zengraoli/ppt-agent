@@ -1,0 +1,16 @@
+{
+ "id": "bento-renewables",
+ "title": "2024 年全球可再生能源发展概览",
+ "pages": 10,
+ "gen_mode": "html",
+ "template_id": "plain",
+ "template_builtin": true,
+ "style_brief": "暖白底配森林绿与琥珀金，搭配清晰的思源黑体，呈现克制的能源数据报告气质。",
+ "skill": {
+  "id": "bento-grid",
+  "name": "便当网格"
+ },
+ "images": [],
+ "created_at": "2026-12-17T17:15:44",
+ "published_at": "2026-12-17"
+}

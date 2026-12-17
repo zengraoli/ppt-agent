@@ -54,3 +54,17 @@ def test_template_import_classification(tmp_path, monkeypatch):
     assert renderer == "structural" and d["by"] == "model"
     assert d["pages"]["cover"] == 1 and d["pages"]["toc"] == 2 and d["pages"]["section"] in (3, 7) and d["pages"]["content"] in (4, 5, 6)
     assert d["content"]["title_box_shape_id"] is not None
+
+
+def test_template_check_with_model():
+    """v0.3.2: the template check on a fixture template (icon in the middle) with the real model choosing the area."""
+    import sys
+    from pathlib import Path
+    sys.path.insert(0, str(Path(__file__).parent))
+    from test_tplcheck import bg_icon, make_tpl
+    from app.layout import tplcheck
+    t = make_tpl("live-icon", {"cover": bg_icon, "toc": bg_icon, "section": bg_icon})
+    out, check = tplcheck.check_template(t)
+    assert check["model_calls"] >= 1 and "notes" not in check
+    assert all(p["status"] in ("ok", "fixed") for p in check["pages"].values())
+    assert tplcheck.rule_check(out, "cover") == []

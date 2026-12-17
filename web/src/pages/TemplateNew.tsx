@@ -8,7 +8,7 @@ import { Button, Spinner } from '@/components/ui/button'
 import { SlideView } from '@/deck/SlideView'
 import { cn } from '@/lib/utils'
 
-const STEPS = [['spec', '提炼风格'], ['cover', '绘制封面背景'], ['section', '绘制章节页背景'], ['content', '绘制内容页背景'], ['safe', '识别留白区域']] as const
+const STEPS = [['spec', '提炼风格'], ['cover', '绘制封面背景'], ['section', '绘制章节页背景'], ['content', '绘制内容页背景'], ['safe', '识别留白区域'], ['check', '检查封面和目录']] as const
 const BG_LABEL = { cover: '封面和结束页', section: '章节页', content: '内容页和目录' } as const
 
 export default function TemplateNew() {

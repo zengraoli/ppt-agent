@@ -73,9 +73,12 @@ def earlier_news_images(ctx: ToolContext) -> int | None:
     for m in msgs:
         if m.seq > start and m.kind == "tool_result" and m.content.get("name") == "find_news_images":
             try:
-                return len(json.loads(m.content.get("output") or "{}").get("images") or [])
+                out = json.loads(m.content.get("output") or "{}")
             except ValueError:
                 return 0
+            if isinstance(out, dict) and out.get("stopped"):  # stopped by the user: doesn't count as searched (15.2)
+                continue
+            return len((out or {}).get("images") or []) if isinstance(out, dict) else 0
     return None
 
 
@@ -93,6 +96,8 @@ def find_news_images(ctx: ToolContext, args: dict):
     stats: dict = {}
     found = find_news(ctx.db, args["topic"], int(args.get("count") or 6), ctx.cancelled, bool(args.get("allow_figures")),
                       progress=lambda label: ctx.emit("tool_progress", {"name": "find_news_images", "label": label}), stats=stats)
+    if ctx.cancelled():
+        return {"images": [], "stopped": True, "note": "这次找图被停止，没有找完，不算找过；接着生成时如果还要网上的图，重新调用 find_news_images"}
     st = {"pages_found": stats.get("pages", 0), "candidates": stats.get("candidates", 0), "picked": len(found),
           "queries": stats.get("queries", []), "seconds": stats.get("seconds")}
     if not found:

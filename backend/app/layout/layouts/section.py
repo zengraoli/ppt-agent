@@ -11,4 +11,4 @@ def layout(ctx: Ctx, c: dict) -> None:
     if c.get("subtitle"):
         bl.append(dict(paras=[c["subtitle"]], role="subtitle", family=ctx.body_font, size_max=26, size_min=18,
                        color=ctx.muted, line_height=1.5, max_h=a.h * 0.25))
-    centered_group(ctx, bl)
+    centered_group(ctx, bl, align=ctx.align)

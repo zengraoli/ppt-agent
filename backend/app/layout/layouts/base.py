@@ -78,6 +78,8 @@ class Ctx:
     slots: dict = field(default_factory=dict)  # template v2 slots for this page kind (title / page_number / body)
     body: Rect | None = None  # set by page_frame
     cut: dict = field(default_factory=dict)  # body limits that keep content off template corner art: top / bottom / left / right
+    align: str = "center"  # cover / section / end text group alignment (template check text_area.align)
+    one_col: bool = False  # toc: narrow text_area -> one column
 
     def bold_ok(self, family: str) -> bool:
         return "bold" in font_files(family)

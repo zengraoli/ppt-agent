@@ -46,3 +46,16 @@ def client(tmp_path, monkeypatch):
     with TestClient(create_app()) as c:
         yield c
     get_settings.cache_clear()
+
+
+@pytest.fixture(autouse=True)
+def offline_template_check(monkeypatch, request):
+    """The template check never calls the real model in tests (tests that need a choice patch model_chooser themselves);
+    live tests (-m live) keep the real one."""
+    from app.layout import tplcheck
+    if request.node.get_closest_marker("live"):
+        return
+
+    def offline(*a, **k):
+        raise RuntimeError("offline test")
+    monkeypatch.setattr(tplcheck, "model_chooser", offline)

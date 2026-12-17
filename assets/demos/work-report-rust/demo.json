@@ -1,0 +1,16 @@
+{
+ "id": "work-report-rust",
+ "title": "Rust 项目 2025 年下半年工作进展",
+ "pages": 10,
+ "gen_mode": "template",
+ "template_id": "deep-blue-tech",
+ "template_builtin": true,
+ "style_brief": "",
+ "skill": {
+  "id": "work-report",
+  "name": "工作汇报"
+ },
+ "images": [],
+ "created_at": "2026-12-17T17:15:40",
+ "published_at": "2026-12-17"
+}

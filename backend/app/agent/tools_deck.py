@@ -67,12 +67,36 @@ def relayout(ctx: ToolContext, deck: dict, content: dict, slide_id: str, index: 
 
 
 # ------------------------------------------------------------------------------------------------- HTML free design (v0.3.1)
+def skill_snapshot(ctx: ToolContext) -> dict | None:
+    return Conversation.loads(ctx.conv.skill_json) if getattr(ctx.conv, "skill_json", None) else None
+
+
+def skill_design(ctx: ToolContext, deck: dict | None = None) -> dict | None:
+    """What the mounted skill adds to style / design calls (v0.3.2 6.4, 6.6): {"notes", "sparse"}, or None without a skill.
+    Notes come from the deck once it has them (deck.style.notes), else from the snapshot; sparse always from the snapshot."""
+    from ..services import skills
+    snap = skill_snapshot(ctx)
+    if not snap:
+        return None
+    style = (deck or {}).get("style") or {}
+    notes = style["notes"] if "notes" in style else skills.design_notes(snap)
+    out = {"notes": notes, "sparse": skills.is_sparse(snap)}
+    return out if out["notes"] or out["sparse"] else None
+
+
+def thin_of(ctx: ToolContext, slides: list[tuple[int, dict]]) -> str | None:
+    """"Too little content" reminder, off for a skill with density: sparse (v0.3.2 6.6)."""
+    from ..services import skills
+    return None if skills.is_sparse(skill_snapshot(ctx)) else thin_note(slides)
+
+
 def is_html(deck: dict | None) -> bool:
     return bool(deck) and deck.get("gen_mode") == "html"
 
 
 def html_pages(ctx: ToolContext, contents: list[dict], images: dict, tpl: dict, theme: dict, style_brief: str, ids: list[str],
-               tool: str, on_ready=None, old: list[dict] | None = None, defer: set[int] | None = None) -> tuple[list[dict] | None, list[dict], int]:
+               tool: str, on_ready=None, old: list[dict] | None = None, defer: set[int] | None = None,
+               skill: dict | None = None) -> tuple[list[dict] | None, list[dict], int]:
     """Lay out every page with the engine (the fallback), design the pages free_frame() accepts, and hand pages to
     on_ready(index, slide) in page order as soon as they are final. old[i] (optional) is the page's current version: a
     model-designed page with the same design hint is edited in place. Pages in defer (short fields too long) get the engine
@@ -118,7 +142,8 @@ def html_pages(ctx: ToolContext, contents: list[dict], images: dict, tpl: dict, 
     flush()
     if jobs:
         ctx.emit("tool_progress", {"name": tool, "label": f"正在设计 0 / {len(jobs)} 页"})
-        fd.design_pages(jobs, style_brief, conv_id=ctx.conv.id, cancelled=ctx.cancelled, on_done=on_done)
+        fd.design_pages(jobs, style_brief, conv_id=ctx.conv.id, cancelled=ctx.cancelled, on_done=on_done,
+                        **({"skill": skill} if skill else {}))
     if ctx.cancelled():
         return None, fallback, 0
     flush()
@@ -142,7 +167,9 @@ def design_one(ctx: ToolContext, deck: dict, content: dict, slide_id: str, index
     cover = next((s for s in deck["slides"] if s.get("layout") == "cover" and s.get("free")), None)
     ref = free_layout.to_html(cover["elements"], cover["free"]["body"]) if (cover and fr["kind"] == "full" and content.get("layout") != "cover") else None
     job = fd.Job(index, content, fr, fd.page_images(content, images, tpl, deck["theme"]), images, sec, current_html=cur)
-    r = fd.design_pages([job], (deck.get("style") or {}).get("brief", ""), conv_id=ctx.conv.id, cancelled=ctx.cancelled, cover_html=ref)[index]
+    sk = skill_design(ctx, deck)
+    r = fd.design_pages([job], (deck.get("style") or {}).get("brief", ""), conv_id=ctx.conv.id, cancelled=ctx.cancelled, cover_html=ref,
+                        **({"skill": sk} if sk else {}))[index]
     if r.get("elements"):
         return compose_free(fr, r["elements"], content, slide_id), None
     return fb, r.get("reason") or "设计失败"
@@ -216,7 +243,7 @@ def write_slides(ctx: ToolContext, args: dict):
         slides.append(s)
         ctx.emit("slide_ready", {"deck_id": deck_id, "index": i, "slide": s, **({"deck": {"id": deck_id, **meta}} if i == 0 else {})})
     deck = {"id": deck_id, **meta, "slides": slides}
-    thin = thin_note(list(enumerate(slides)))
+    thin = thin_of(ctx, list(enumerate(slides)))
     if conv.deck_id:
         commit(ctx, deck, f"重新生成 {len(slides)} 页", [s["id"] for s in slides])
     else:
@@ -252,11 +279,14 @@ def write_slides_html(ctx: ToolContext, args: dict, contents: list[dict], outlin
     pages that can be designed, slide_ready in page order."""
     conv: Conversation = ctx.conv
     ctx.emit("tool_progress", {"name": "write_slides", "label": "正在确定风格"})
-    style, info = fd.call_style(outline, conv_id=conv.id)
+    sk = skill_design(ctx)
+    style, info = fd.call_style(outline, conv_id=conv.id, **({"notes": sk["notes"]} if sk and sk["notes"] else {}))
     deck_id = conv.deck_id or new_id()
     title = args.get("title") or outline.get("title") or conv.title
     meta = {"title": title, "template_id": PLAIN_ID, "gen_mode": "html", "theme": fd.theme_of(style),
             "style": {"brief": style["brief"], "card": style["card"], "cover_bg": style.get("cover_bg") or ""}}
+    if sk and sk["notes"]:
+        meta["style"]["notes"] = sk["notes"]  # v0.3.2 4.5: re-designs later read them from the deck
     tpl = deck_template(meta)
     images = images_for(ctx, contents)
     ids = [new_id()[:10] for _ in contents]
@@ -266,11 +296,11 @@ def write_slides_html(ctx: ToolContext, args: dict, contents: list[dict], outlin
 
     too_long = too_long or {}
     slides, fallback, n_free = html_pages(ctx, contents, images, tpl, meta["theme"], style["brief"], ids, "write_slides", ready,
-                                          defer=set(too_long))
+                                          defer=set(too_long), skill=sk)
     if slides is None:
         return {"error": "用户已停止"}
     deck = {"id": deck_id, **meta, "slides": slides}
-    thin = thin_note(list(enumerate(slides)))
+    thin = thin_of(ctx, list(enumerate(slides)))
     if conv.deck_id:
         commit(ctx, deck, f"重新生成 {len(slides)} 页", [s["id"] for s in slides])
     else:
@@ -360,7 +390,7 @@ def update_slide(ctx: ToolContext, args: dict):
     if d["slides"][i].get("thin_noted"):
         s["thin_noted"] = True
     d["slides"][i] = s
-    thin = thin_note([(i, s)])
+    thin = thin_of(ctx, [(i, s)])
     commit(ctx, d, f"修改第 {i + 1} 页", [s["id"]])
     out = {"ok": True, "index": i + 1, "slide_id": s["id"], "free": bool(s.get("free"))}
     if reason:
@@ -380,6 +410,18 @@ PATCH_OPS = {"type": "array", "items": {"type": "object", "properties": {
     "align": {"type": "string", "enum": ["left", "center", "right"]},
     "x": {"type": "number"}, "y": {"type": "number"}, "w": {"type": "number"}, "h": {"type": "number"},
     "asset_id": {"type": "string"}, "text": {"type": "string"}}, "required": ["op"]}}
+
+
+def is_content_image(slide: dict, el: dict) -> bool:
+    """Is this image element the page's content picture (content.image)? Elements without asset_id (old decks) are matched
+    by the file name in src, which is the asset id."""
+    cid = (((slide.get("content") or {}).get("image")) or {}).get("asset_id")
+    if not cid or el.get("type") != "image":
+        return False
+    img = el.get("image") or {}
+    if img.get("asset_id"):
+        return img["asset_id"] == cid
+    return img.get("src", "").split("?")[0].rsplit("/", 1)[-1].split(".")[0] == cid
 
 
 def resolve_family(name: str | None) -> str | None:
@@ -438,6 +480,8 @@ def patch_elements(ctx: ToolContext, args: dict):
             if a is None:
                 errors.append(f"图片 {op.get('asset_id')} 不存在")
                 continue
+            if is_content_image(s, e):  # v0.3.2 F7: the page's own picture -> later re-layouts keep the new one
+                s["content"]["image"] = {**s["content"]["image"], "asset_id": a.id}
             e["image"].update(src=asset_url(a), asset_id=a.id)
             e["image"].pop("source", None)
             if a.kind == "news_image" and a.source_json:
@@ -539,6 +583,7 @@ def set_deck_style(ctx: ToolContext, args: dict):
 def restyle_html(ctx: ToolContext, d: dict, args: dict, tf: str | None, bf: str | None) -> dict:
     """HTML free design for the whole deck: a new style (or only new fonts), then every page designed again (10.3)."""
     outline = Conversation.loads(ctx.conv.outline_json) or {"title": d.get("title", "")}
+    sk = skill_design(ctx, d)
     if is_html(d) and not args.get("style_brief") and (tf or bf):  # fonts only: no style call
         style = {"brief": (d.get("style") or {}).get("brief", ""), "palette": dict(d["theme"]["palette"]),
                  "fonts": dict(d["theme"]["fonts"]), "card": (d.get("style") or {}).get("card"),
@@ -547,16 +592,18 @@ def restyle_html(ctx: ToolContext, d: dict, args: dict, tf: str | None, bf: str 
     else:
         ctx.emit("tool_progress", {"name": "set_deck_style", "label": "正在确定风格"})
         style, info = fd.call_style(outline, style_brief=args.get("style_brief") if args.get("style_brief") is not None else (d.get("style") or {}).get("brief"),
-                                    conv_id=ctx.conv.id)
+                                    conv_id=ctx.conv.id, **({"notes": sk["notes"]} if sk and sk["notes"] else {}))
     if tf:
         style["fonts"]["title"] = tf
     if bf:
         style["fonts"]["body"] = bf
     d.update(template_id=PLAIN_ID, gen_mode="html", theme=fd.theme_of(style), style={"brief": style["brief"], "card": style["card"], "cover_bg": style.get("cover_bg") or ""})
+    if sk and sk["notes"]:
+        d["style"]["notes"] = sk["notes"]
     contents = [s.get("content") or {} for s in d["slides"]]
     images = images_for(ctx, contents)
     slides, fallback, n_free = html_pages(ctx, contents, images, deck_template(d), d["theme"], style["brief"],
-                                          [s["id"] for s in d["slides"]], "set_deck_style")
+                                          [s["id"] for s in d["slides"]], "set_deck_style", skill=sk)
     if slides is None:
         return {"error": "用户已停止"}
     d["slides"] = slides

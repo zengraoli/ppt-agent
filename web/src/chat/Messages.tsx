@@ -1,4 +1,4 @@
-import { AlertCircle, Check, ChevronDown, ChevronRight, Loader2, MessageSquare, RotateCcw, X } from 'lucide-react'
+import { AlertCircle, Check, ChevronDown, ChevronRight, Loader2, MessageSquare, Play, RotateCcw, Undo2, X } from 'lucide-react'
 import { useState } from 'react'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
@@ -61,7 +61,11 @@ function renderUser(m: UIMessage) {
     )
   }
   if (m.kind === 'answers') return <UserBubble>{c.answers.map((a: any) => a.answer).join('，')}{c.text ? `。${c.text}` : ''}</UserBubble>
-  if (m.kind === 'outline_approval') return <UserBubble>确认大纲，开始生成（{c.outline?.sections?.reduce((n: number, s: any) => n + s.slides.length, 0)} 页）</UserBubble>
+  if (m.kind === 'outline_approval') {
+    const pages = typeof c.outline?.page_count === 'number' ? c.outline.page_count : c.outline?.sections?.reduce((n: number, s: any) => n + (s.slides?.length ?? 0), 0)
+    return <UserBubble>确认大纲，开始生成（{pages} 页）</UserBubble>
+  }
+  if (m.kind === 'approval_withdrawn') return <UserBubble>撤回确认，修改大纲</UserBubble>
   if (m.kind === 'annotations') {
     return (
       <UserBubble>
@@ -79,6 +83,9 @@ export function MessageList({ messages, live, pending, streaming, error }: {
 }) {
   const send = useChat((s) => s.send)
   const conv = useChat((s) => s.conv)
+  const withdraw = useChat((s) => s.withdraw)
+  // v0.3.2 15.2 item 2: only the last outline card is editable, while the conversation waits for an approval
+  const lastOutline = messages.reduce((k, m, i) => (m.kind === 'outline' ? i : k), -1)
   const blocks: React.ReactNode[] = []
   let steps: Step[] = []
   const flush = (key: string) => {
@@ -92,8 +99,12 @@ export function MessageList({ messages, live, pending, streaming, error }: {
     else if (m.kind === 'text') blocks.push(<Markdown key={m.id} text={m.content.text} />)
     else if (m.kind === 'questions') blocks.push(<QuestionsCard key={m.id} questions={m.content.questions} intro={m.content.intro}
       answered={answeredLater(messages, i, ['answers', 'text', 'outline_approval']) || streaming} />)
-    else if (m.kind === 'outline') blocks.push(<OutlineCard key={m.id} initial={m.content.outline}
-      active={!streaming && !answeredLater(messages, i, ['outline_approval', 'text', 'answers'])} />)
+    else if (m.kind === 'outline') {
+      // after a withdrawn approval the card shows what the user approved last, not what the agent proposed
+      const approved = messages.slice(i + 1).filter((x) => x.kind === 'outline_approval' && x.content?.outline).pop()
+      blocks.push(<OutlineCard key={`${m.id}-${approved?.seq ?? 0}`} initial={approved ? approved.content.outline : m.content.outline}
+        active={!streaming && i === lastOutline && conv?.stage === 'outline'} />)
+    }
     else if (m.kind === 'deck_card') blocks.push(<DeckCard key={m.id} {...m.content} />)
     else if (m.kind === 'error') {
       const last = i === messages.length - 1
@@ -109,6 +120,19 @@ export function MessageList({ messages, live, pending, streaming, error }: {
     }
   })
   flush('tail')
+  // v0.3.2 15.2 item 3: stopped (or failed) after the approval and before there is a deck
+  if (conv && conv.stage === 'generating' && !conv.deck_id && !streaming && !conv.running && !pending) {
+    const lastMsg = messages[messages.length - 1]
+    const retryCard = lastMsg?.kind === 'error' && lastMsg.content?.retryable
+    blocks.push(
+      <div key="stopped-actions" data-testid="stopped-actions" className="flex flex-wrap items-center gap-2">
+        {!retryCard && <Button size="sm" variant="secondary" data-testid="continue-generate"
+          onClick={() => send({ text: '继续' }, { kind: 'text', content: { text: '继续' } })}><Play size={12} /> 继续生成</Button>}
+        <Button size="sm" variant="secondary" data-testid="withdraw-approval" onClick={withdraw}><Undo2 size={12} /> 撤回确认</Button>
+        <span className="text-xs text-mist">撤回后可以改大纲卡片上的选择和技能，再重新确认</span>
+      </div>,
+    )
+  }
   if (pending) blocks.push(<div key="pending">{renderUser(pending)}</div>)
   live.forEach((seg, i) => {
     if (seg.type === 'text') blocks.push(<Markdown key={`l${i}`} text={seg.text} />)

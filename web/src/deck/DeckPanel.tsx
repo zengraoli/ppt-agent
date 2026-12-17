@@ -5,6 +5,7 @@ import { useChat } from '@/store/chat'
 import { useDeck } from '@/store/deck'
 import { Canvas } from './Canvas'
 import { ExportMenu } from './ExportMenu'
+import { MoreMenu } from './MoreMenu'
 import { Thumbnails } from './Thumbnails'
 import { VersionMenu } from './VersionMenu'
 
@@ -77,6 +78,7 @@ export function DeckPanel() {
             <Play size={15} /> <span className="hidden @[30rem]:inline">放映</span>
           </button>
           <ExportMenu disabled={mode === 'annotate' || streaming} />
+          <MoreMenu disabled={streaming || readonly || !!preview} />
         </div>
       </header>
       {preview && (

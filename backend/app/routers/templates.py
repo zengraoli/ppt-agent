@@ -46,6 +46,16 @@ def samples(tid: str):
     return sample_slides(tpl.load_template(tid))
 
 
+@router.post("/{tid}/check")
+def recheck(tid: str):
+    """Run the template check again (v0.3.2 5.4). Imported / generated templates are updated; built-in ones only get the
+    rule check result back, nothing is written."""
+    from ..services.template_check import run_check
+    if tid != tpl.PLAIN_ID and tpl.template_dir(tid) is None:
+        raise HTTPException(404, "模板不存在")
+    return run_check(tid)
+
+
 class Rename(BaseModel):
     name: str
 

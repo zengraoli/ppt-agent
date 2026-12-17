@@ -5,6 +5,7 @@ import type { UploadedFile } from '@/api/types'
 import { useChat } from '@/store/chat'
 import { ACCEPT } from '@/pages/Home'
 import { pastedFiles } from '@/lib/paste'
+import { isContinueWord } from '@/lib/continueWords'
 import { FileChip } from './FileChip'
 
 export function Composer() {
@@ -42,6 +43,14 @@ export function Composer() {
 
   const submit = () => {
     if (streaming || (!text.trim() && !files.length)) return
+    // "继续" approves an editable outline card with its current content, unless files are attached or a skill switch is pending
+    const { approver, nextSkill, conv } = useChat.getState()
+    const skillPending = nextSkill !== undefined && (nextSkill?.id ?? null) !== (conv?.skill?.id ?? null)
+    if (approver && !files.length && !skillPending && isContinueWord(text)) {
+      approver()
+      setText('')
+      return
+    }
     const body = { text: text.trim(), file_ids: files.map((f) => f.id) }
     send(body, { kind: 'text', content: { text: body.text, files: files.map((f) => ({ id: f.id, name: f.name, kind: f.kind })) } })
     setText('')

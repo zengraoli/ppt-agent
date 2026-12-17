@@ -1,4 +1,4 @@
-import type { Conversation, ConversationSummary, Deck, DeckVersion, FontInfo, LayoutName, Slide, TemplateInfo, UploadedFile } from './types'
+import type { Conversation, ConversationSummary, Deck, DeckVersion, FontInfo, LayoutName, ParsedSkill, ShowcaseEntry, SkillDetail, SkillFields, SkillInput, SkillList, Slide, TemplateCheck, TemplateInfo, UploadedFile } from './types'
 
 export class ApiError extends Error {
   status: number
@@ -24,6 +24,7 @@ export const api = {
   getConversation: (id: string) => req<Conversation>('GET', `/api/conversations/${id}`),
   renameConversation: (id: string, title: string) => req<Conversation>('PATCH', `/api/conversations/${id}`, { title }),
   deleteConversation: (id: string) => req<{ ok: boolean }>('DELETE', `/api/conversations/${id}`),
+  withdrawApproval: (id: string) => req<Conversation>('POST', `/api/conversations/${id}/withdraw-approval`),
   cancel: (id: string) => req<{ cancelled: boolean }>('POST', `/api/conversations/${id}/cancel`),
   uploadFile: (convId: string, file: File) => { const f = new FormData(); f.append('file', file); return req<UploadedFile>('POST', `/api/conversations/${convId}/files`, f) },
   getFile: (id: string) => req<UploadedFile>('GET', `/api/files/${id}`),
@@ -37,6 +38,20 @@ export const api = {
   listTemplates: () => req<TemplateInfo[]>('GET', '/api/templates'),
   getTemplate: (id: string) => req<TemplateInfo>('GET', `/api/templates/${id}`),
   templateSamples: (id: string) => req<Slide[]>('GET', `/api/templates/${id}/samples`),
+  listSkills: () => req<SkillList>('GET', '/api/skills'),
+  getSkill: (id: string) => req<SkillDetail>('GET', `/api/skills/${id}`),
+  createSkill: (s: SkillInput) => req<SkillDetail>('POST', '/api/skills', s),
+  updateSkill: (id: string, s: SkillInput) => req<SkillDetail>('PUT', `/api/skills/${id}`, s),
+  deleteSkill: (id: string) => req<{ ok: boolean }>('DELETE', `/api/skills/${id}`),
+  copySkill: (id: string) => req<SkillDetail>('POST', `/api/skills/${id}/copy`),
+  parseSkill: (file: File) => { const f = new FormData(); f.append('file', file); return req<ParsedSkill>('POST', '/api/skills/parse', f) },
+  tidySkill: (markdown: string) => req<{ markdown: string }>('POST', '/api/skills/tidy', { markdown }),
+  skillDraft: (convId: string) => req<SkillFields>('POST', `/api/conversations/${convId}/skill-draft`),
+  listShowcase: () => req<ShowcaseEntry[]>('GET', '/api/showcase'),
+  getShowcase: (id: string) => req<{ demo: ShowcaseEntry; deck: Deck }>('GET', `/api/showcase/${id}`),
+  collectShowcase: (deckId: string, title?: string) => req<ShowcaseEntry>('POST', '/api/showcase', { deck_id: deckId, title }),
+  deleteShowcase: (id: string) => req<{ ok: boolean }>('DELETE', `/api/showcase/${id}`),
+  checkTemplate: (id: string) => req<TemplateCheck>('POST', `/api/templates/${id}/check`),
   renameTemplate: (id: string, name: string) => req<TemplateInfo>('PATCH', `/api/templates/${id}`, { name }),
   uploadLooseFile: (file: File) => { const f = new FormData(); f.append('file', file); return req<UploadedFile>('POST', '/api/files', f) },
   deleteTemplate: (id: string) => req<{ ok: boolean }>('DELETE', `/api/templates/${id}`),

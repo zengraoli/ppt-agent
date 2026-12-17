@@ -1,0 +1,25 @@
+{
+ "id": "pitch-coding-robot",
+ "title": "开课造物｜种子轮融资路演",
+ "pages": 12,
+ "gen_mode": "html",
+ "template_id": "plain",
+ "template_builtin": true,
+ "style_brief": "暖白底配鲜亮钴蓝，思源黑体干净利落，兼具创客活力与融资路演的专业感。",
+ "skill": {
+  "id": "pitch-deck",
+  "name": "融资路演"
+ },
+ "images": [
+  {
+   "file": "8ae6757229264d81.jpg",
+   "origin": "ai"
+  },
+  {
+   "file": "da84cb5bd39b46de.jpg",
+   "origin": "ai"
+  }
+ ],
+ "created_at": "2026-12-17T17:15:41",
+ "published_at": "2026-12-17"
+}

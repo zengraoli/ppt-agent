@@ -8,7 +8,7 @@ import { Button, Spinner } from '@/components/ui/button'
 import { SlideView } from '@/deck/SlideView'
 import { cn, formatSize } from '@/lib/utils'
 
-const STEPS = [['read', '读取文件'], ['classify', '识别页面类型'], ['extract', '提取部件'], ['preview', '生成预览']] as const
+const STEPS = [['read', '读取文件'], ['classify', '识别页面类型'], ['extract', '提取部件'], ['preview', '生成预览'], ['check', '检查封面和目录']] as const
 const KINDS = [['cover', '封面'], ['toc', '目录'], ['section', '章节页'], ['content', '内容页'], ['end', '结束页']] as const
 const PALETTE = { bg: '背景', primary: '主色', secondary: '辅色', accent: '强调', text: '文字', text_muted: '次要文字' } as const
 

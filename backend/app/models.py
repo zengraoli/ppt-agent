@@ -38,6 +38,7 @@ class Conversation(Base, JsonMixin):
     template_id: Mapped[str | None] = mapped_column(String)
     gen_mode: Mapped[str | None] = mapped_column(String)  # template|html (v0.3.1); empty = template
     deck_id: Mapped[str | None] = mapped_column(String)
+    skill_json: Mapped[str | None] = mapped_column(Text)  # frozen skill snapshot (v0.3.2), None = no skill
     asked: Mapped[int] = mapped_column(Integer, default=0)  # ask_user already used before outline approval
     last_input_tokens: Mapped[int] = mapped_column(Integer, default=0)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
@@ -109,6 +110,22 @@ class Template(Base):
     dir_path: Mapped[str | None] = mapped_column(String)
     origin_conversation_id: Mapped[str | None] = mapped_column(String)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class Skill(Base, JsonMixin):
+    """A way of making a deck (v0.3.2): rule text plus a few settings. Built-in rows mirror assets/skills/*.md."""
+    __tablename__ = "skills"
+    id: Mapped[str] = mapped_column(String, primary_key=True, default=new_id)
+    name: Mapped[str] = mapped_column(String)
+    description: Mapped[str] = mapped_column(Text, default="")
+    category: Mapped[str] = mapped_column(String, default="")
+    scenarios: Mapped[str] = mapped_column(Text, default="")
+    source: Mapped[str] = mapped_column(String)  # builtin|custom
+    version: Mapped[int] = mapped_column(Integer, default=1)
+    markdown: Mapped[str] = mapped_column(Text, default="")
+    config_json: Mapped[str] = mapped_column(Text, default="{}")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now, onupdate=now)
 
 
 class Asset(Base):

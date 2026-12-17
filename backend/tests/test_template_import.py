@@ -237,7 +237,7 @@ def test_import_endpoint_and_cancel(client, pptx_file, offline_import):
         r = client.post("/api/templates/import", files={"file": (pptx_file.name, fh)}, data={"name": "我的绿色模板"})
     ev = _sse(r.text)
     steps = [d["label"] for e, d in ev if e == "progress" and d["state"] == "start"]
-    assert steps == ["读取文件", "识别页面类型", "提取部件", "生成预览"]
+    assert steps == ["读取文件", "识别页面类型", "提取部件", "生成预览", "检查封面和目录"]
     done = ev[-1][1]
     assert ev[-1][0] == "done" and done["template"]["name"] == "我的绿色模板" and done["template"]["source"] == "imported"
     assert len(done["samples"]) == 6 and done["report"]["pages"]["cover"] == 1 and done["report"]["renderer"] == "structural"

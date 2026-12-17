@@ -50,6 +50,22 @@ def detail(conv_id: str, db: Session = Depends(get_db)):
             "messages": [message_dict(m) for m in list_messages(db, conv_id, ui_only=True)]}
 
 
+@router.post("/{conv_id}/withdraw-approval")
+def withdraw_approval(conv_id: str, db: Session = Depends(get_db)):
+    """v0.3.2 15.2: after a stop (or an error) and before there is a deck, go back to the outline step."""
+    from ..agent.loop import is_running
+    from ..store import add_message
+    c = get_conv(db, conv_id)
+    if is_running(conv_id):
+        raise HTTPException(409, "正在生成，先停止")
+    if c.stage != "generating" or c.deck_id:
+        raise HTTPException(400, "现在没有可以撤回的确认")
+    c.outline_json = None
+    c.stage = "outline"
+    add_message(db, conv_id, "user", "approval_withdrawn", {})
+    return detail(conv_id, db)
+
+
 @router.patch("/{conv_id}")
 def patch(conv_id: str, body: ConvPatch, db: Session = Depends(get_db)):
     c = get_conv(db, conv_id)
@@ -65,3 +81,17 @@ def delete(conv_id: str, db: Session = Depends(get_db)):
     db.commit()
     shutil.rmtree(get_settings().data_path / "uploads" / conv_id, ignore_errors=True)
     return {"ok": True}
+
+
+@router.post("/{conv_id}/skill-draft")
+def skill_draft(conv_id: str, db: Session = Depends(get_db)):
+    """A skill draft made from this conversation's deck (v0.3.2 8.2): one model call, nothing saved."""
+    from ..services import skills
+    c = get_conv(db, conv_id)
+    if not c.deck_id:
+        raise HTTPException(400, "还没有 PPT，生成之后才能保存为技能")
+    try:
+        return skills.draft(db, c)
+    except Exception as e:  # noqa: BLE001
+        from ..errors import describe_exception
+        raise HTTPException(502, describe_exception(e).message) from None

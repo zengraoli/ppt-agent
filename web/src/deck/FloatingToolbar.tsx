@@ -4,6 +4,7 @@ import { api } from '@/api/client'
 import type { SlideElement, TextStyle } from '@/api/types'
 import { displayFont, fontFamilies, useFonts } from '@/components/FontLoader'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, Popover, PopoverContent, PopoverTrigger } from '@/components/ui/overlay'
+import { isContentImage } from '@/lib/contentImage'
 import { applyStyle } from '@/lib/richtext'
 import { cn } from '@/lib/utils'
 import { useDeck } from '@/store/deck'
@@ -27,7 +28,15 @@ export function FloatingToolbar({ el, slideId }: { el: SlideElement; slideId: st
   const replaceImage = async (f: File | undefined) => {
     if (!f) return
     const a = await api.uploadAsset(f, f.name)
-    updateElement(slideId, el.id, (x) => ({ ...x, image: { ...x.image!, src: a.url, asset_id: a.asset_id, source: undefined } }))
+    commit((d) => {
+      const s = d.slides.find((x) => x.id === slideId)
+      const e = s?.elements.find((x) => x.id === el.id)
+      if (!s || !e?.image) return d
+      // the page's own picture: change the content too, so re-laying out the page later keeps the new picture (v0.3.2 F7)
+      if (isContentImage(s, e)) s.content = { ...s.content, image: { ...(s.content.image as object), asset_id: a.asset_id } }
+      e.image = { ...e.image, src: a.url, asset_id: a.asset_id, source: undefined }
+      return d
+    })
   }
 
   return (

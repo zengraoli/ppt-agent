@@ -1,6 +1,6 @@
 [project]
 name = "ppt-agent"
-version = "0.2.0"
+version = "0.3.2"
 description = "Chat-driven PPT generation agent (web app backend)"
 license = "Apache-2.0"
 requires-python = ">=3.11"

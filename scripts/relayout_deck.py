@@ -41,7 +41,10 @@ if "--template" in sys.argv:  # pages laid out by the engine with a library temp
     new.pop("gen_mode", None)
     new.pop("style", None)
 if "--copy" in sys.argv:
-    conv = Conversation(title=f"重新排版：{deck['title']}", stage="ready", template_id=t["id"])
+    src = db.get(Conversation, db.get(Deck, deck_id).conversation_id)
+    # the copy keeps the source conversation's skill snapshot (v0.3.2: a showcase entry records which skill it was made with)
+    conv = Conversation(title=f"重新排版：{deck['title']}", stage="ready", template_id=t["id"], skill_json=src.skill_json if src else None,
+                        outline_json=src.outline_json if src else None)
     db.add(conv)
     db.commit()
     new["id"] = new_id()

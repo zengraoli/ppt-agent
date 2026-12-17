@@ -1,14 +1,16 @@
+from ..tocnum import strip_toc
 from .base import Ctx, place
 
 
 def layout(ctx: Ctx, c: dict) -> None:
+    c = strip_toc(c)
     a = ctx.area
     t = ctx.title(c.get("title") or "目录")
     items = [{"title": p, "text": ""} for p in (c.get("points") or [])] or [
         {"title": it.get("title", ""), "text": it.get("text", "")} for it in (c.get("items") or [])]
     items = items[:8]
     with_text = any(it["text"] for it in items)
-    cols = 2 if len(items) > 4 else 1
+    cols = 2 if len(items) > 4 and not ctx.one_col else 1
     rows = -(-len(items) // cols) or 1
     top = t["y"] + t["h"] + 40
     row_h = int(min(128 if with_text else 112, (a.bottom - top) / rows))

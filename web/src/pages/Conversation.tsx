@@ -4,6 +4,7 @@ import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { api } from '@/api/client'
 import { Composer } from '@/chat/Composer'
 import { MessageList } from '@/chat/Messages'
+import { SkillBar } from '@/chat/SkillBar'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/overlay'
 import { AnnotationTray } from '@/deck/AnnotationTray'
 import { DeckPanel } from '@/deck/DeckPanel'
@@ -100,7 +101,7 @@ export default function ConversationPage() {
           </div>
         </div>
         <div className={split ? 'px-4 pb-4' : 'mx-auto w-[760px] max-w-[calc(100%-40px)] pb-5'}>
-          {annotations > 0 ? <AnnotationTray /> : <Composer />}
+          {annotations > 0 ? <AnnotationTray /> : <><SkillBar /><Composer /></>}
         </div>
       </section>
       {split && (

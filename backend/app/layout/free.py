@@ -13,6 +13,7 @@ import lxml.html
 from . import measure
 from .color import contrast, ensure_contrast
 from .layouts.base import eid
+from .tocnum import strip_toc
 
 FULL_LAYOUTS = ("cover", "toc", "section", "end", "statement")
 COVER_MAX_CROP = 0.10  # object-fit: cover that would cut off more of the picture than this becomes contain (6.3)
@@ -689,7 +690,7 @@ def fix_contrast(els: list[dict], page_bg: str) -> int:
 def design_content(content: dict, kind: str) -> dict:
     """What the design call gets as content (9.2): the system places title / lead / takeaway / source on content pages."""
     drop = DROP_CONTENT if kind == "content" else DROP_FULL
-    return {k: v for k, v in content.items() if k not in drop}
+    return {k: v for k, v in strip_toc(content).items() if k not in drop}
 
 
 def _strings(c, skip=("layout", "icon", "image", "image_side", "asset_id")) -> list[str]:

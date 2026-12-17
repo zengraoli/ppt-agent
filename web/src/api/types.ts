@@ -43,9 +43,38 @@ export interface Conversation {
   id: string; title: string; stage: string; deck_id: string | null; template_id: string | null
   image_mode: string | null; outline: Outline | null; messages: UIMessage[]; running?: boolean
   gen_mode?: GenMode | null
+  skill?: SkillBrief | null
 }
 
 export type GenMode = 'template' | 'html'
+
+/** Showcase (v0.3.2): read-only copies of finished decks; shipped with the product or collected on this machine. */
+export interface ShowcaseEntry {
+  id: string; title: string; pages: number; gen_mode: GenMode; template_id: string | null; template_builtin: boolean; style_brief: string
+  skill: { id: string; name: string } | null; images: { file: string; origin: 'ai' | 'user' | 'web' }[]; created_at: string
+  source: 'shipped' | 'local'; note: string; cover?: Slide | null
+}
+
+/** Skills (v0.3.2): rule text plus a few settings; the rule text is only shown as plain text, never run. */
+export interface SkillUpstream { name: string; url: string; license: string }
+export interface SkillConfig {
+  gen_mode: GenMode | null; template_id: string | null; page_count: { default: number | null; min: number | null; max: number | null }
+  questions: string[]; upstream: SkillUpstream[]; checked_at: string | null; density: 'sparse' | null
+}
+export interface SkillSummary {
+  id: string; name: string; description: string; category: string; category_name: string; scenarios: string
+  source: 'builtin' | 'custom'; version: number; gen_mode: GenMode | null; page_count: number | null; updated_at: string | null
+}
+export interface SkillDetail extends SkillSummary { config: SkillConfig; markdown: string; demos: { id: string; title: string }[] }
+export interface SkillList { categories: { id: string; name: string }[]; skills: SkillSummary[] }
+export interface SkillBrief { id: string; name: string; version: number; category: string }
+export interface SkillFields { name: string; description: string; category: string; scenarios: string; version?: number; markdown: string; config: SkillConfig }
+export interface ParsedSkill { skill: SkillFields; problems: string[]; warnings: { line: number; text: string }[]; warning_text: string }
+export interface SkillInput {
+  name: string; description: string; category: string; scenarios: string; markdown: string; gen_mode: GenMode | null; template_id: string | null
+  page_count: number | null; min_pages: number | null; max_pages: number | null; questions: string[]; density: 'sparse' | null
+  upstream: SkillUpstream[]; checked_at: string | null
+}
 
 export interface QuestionOption { label: string; value: string }
 export interface Question { id: string; question: string; options: QuestionOption[]; default?: string; allow_custom?: boolean }
@@ -73,6 +102,12 @@ export interface ImportReport {
   kept: { page: number; id: number; kind: string; as: string }[]; dropped: { page: number; id: number; kind: string; reason: string }[]
   renderer: 'com' | 'structural'; notes: string[]; by?: string; reused?: boolean; thumbs?: Record<string, string>; seconds?: number; slide_count?: number
 }
+export type CheckKind = 'cover' | 'toc' | 'section' | 'end'
+export interface TemplateCheck {
+  version: number; checked_at?: string; model_calls?: number; seconds?: number; error?: string; notes?: string[]; rules_only?: boolean
+  pages: Partial<Record<CheckKind, { status: 'ok' | 'fixed' | 'problem'; problems: string[] }>>
+}
+
 export interface TemplateInfo {
   id: string; name: string; source: 'builtin' | 'generated' | 'from_image' | 'imported'; style_brief: string
   palette: Theme['palette']; fonts: Theme['fonts']
@@ -84,6 +119,7 @@ export interface TemplateInfo {
   components?: { card?: { fill?: string; stroke?: string; stroke_width?: number; radius?: number }; band?: { fill?: string; text?: string }
     callout?: { fill?: string; radius?: number }; accents?: string[] }
   font_map?: Record<string, string>; origin_file?: string; import_report?: ImportReport
+  check?: TemplateCheck
   created_at?: string
 }
 

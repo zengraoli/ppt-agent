@@ -42,6 +42,28 @@ def cancel_run(conv_id: str) -> bool:
     return r is not None
 
 
+def _mount_skill(db, conv: Conversation, skill_id: str) -> None:
+    """v0.3.2 6.2: mount (frozen snapshot), switch or remove the conversation's skill. Ignored once there is a deck or while
+    generating. A changed skill drops an outline that hasn't been approved yet, so the agent plans again."""
+    if conv.deck_id or conv.stage == "generating":
+        return
+    from ..services import skills
+    old = Conversation.loads(conv.skill_json)
+    if skill_id:
+        row = skills.get(db, skill_id)
+        if row is None:
+            return
+        snap = skills.snapshot(row)
+    else:
+        snap = None
+    if (old or {}).get("id") == (snap or {}).get("id") and (old or {}).get("version") == (snap or {}).get("version"):
+        return
+    conv.skill_json = Conversation.dumps(snap)
+    if conv.outline_json or conv.stage == "outline":  # an outline was proposed but not approved (asked stays as it is)
+        conv.outline_json = None
+        conv.stage = "intake"
+
+
 def _save_user(db, conv: Conversation, body: dict) -> tuple[int, list[dict]]:
     """Persist the user's input. Returns (first seq of this turn, images to attach this turn)."""
     images: list[dict] = []
@@ -50,6 +72,12 @@ def _save_user(db, conv: Conversation, body: dict) -> tuple[int, list[dict]]:
         conv.gen_mode = body["gen_mode"]
     if body.get("template_id") and conv.gen_mode != "html":
         conv.template_id = body["template_id"]
+    if body.get("skill_id") is not None:
+        _mount_skill(db, conv, body["skill_id"])
+    if body.get("style_hint"):
+        reqs = Conversation.loads(conv.requirements_json) or {}
+        reqs["style_hint"] = body["style_hint"].strip()[:200]
+        conv.requirements_json = json.dumps(reqs, ensure_ascii=False)
     if body.get("retry"):
         from sqlalchemy import func, select
         from ..models import Message

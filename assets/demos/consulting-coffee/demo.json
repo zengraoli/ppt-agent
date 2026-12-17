@@ -1,0 +1,16 @@
+{
+ "id": "consulting-coffee",
+ "title": "区域连锁咖啡品牌三四线城市进入策略",
+ "pages": 12,
+ "gen_mode": "html",
+ "template_id": "plain",
+ "template_builtin": true,
+ "style_brief": "暖白底配深咖啡棕与暗橙，采用思源黑体，呈现克制稳健的商务咨询风格。",
+ "skill": {
+  "id": "consulting-report",
+  "name": "咨询风格报告"
+ },
+ "images": [],
+ "created_at": "2026-12-17T17:15:40",
+ "published_at": "2026-12-17"
+}

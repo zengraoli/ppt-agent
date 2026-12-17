@@ -1,0 +1,25 @@
+{
+ "id": "science-blue-sky",
+ "title": "为什么天空是蓝色的，而晚霞是红色的？",
+ "pages": 10,
+ "gen_mode": "html",
+ "template_id": "plain",
+ "template_builtin": true,
+ "style_brief": "暖白底配晴空蓝与晚霞橙，圆润大字搭配清爽黑体，亲切明快的科学海报风。",
+ "skill": {
+  "id": "science-explainer",
+  "name": "科普讲解"
+ },
+ "images": [
+  {
+   "file": "d31fc67fed86447f.jpg",
+   "origin": "ai"
+  },
+  {
+   "file": "39a1652c0c494d9e.jpg",
+   "origin": "ai"
+  }
+ ],
+ "created_at": "2026-12-17T17:15:43",
+ "published_at": "2026-12-17"
+}

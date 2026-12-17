@@ -171,6 +171,10 @@ def generate_template(db: Session, style_text: str, reference: bytes | None = No
     (out_dir / "template.json").write_text(json.dumps(tpl, ensure_ascii=False, indent=2), encoding="utf-8")
     if reference:
         (out_dir / "reference.jpg").write_bytes(reference if reference[:3] == b"\xff\xd8\xff" else _jpeg(reference))
+    progress("check", "检查封面和目录", "start")
+    from .template_check import run_check
+    run_check(tid)  # v0.3.2: errors are recorded in the template, generation still succeeds
+    progress("check", "检查封面和目录", "done")
     row = Template(id=tid, name=tpl["name"], source=tpl["source"], style_brief=tpl["style_brief"], dir_path=str(out_dir),
                    origin_conversation_id=conversation_id)
     db.add(row)

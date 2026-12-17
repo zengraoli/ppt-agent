@@ -22,4 +22,4 @@ def layout(ctx: Ctx, c: dict) -> None:
         left = Rect(a.x, a.y, a.w - iw - 48, a.h)
         centered_group(ctx, blocks(ctx, c, a.h, 54), area=left, align="left")
         return
-    centered_group(ctx, blocks(ctx, c, a.h, 60))
+    centered_group(ctx, blocks(ctx, c, a.h, 60), align=ctx.align)

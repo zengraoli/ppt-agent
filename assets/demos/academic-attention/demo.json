@@ -1,0 +1,16 @@
+{
+ "id": "academic-attention",
+ "title": "Transformer：用注意力取代循环与卷积",
+ "pages": 12,
+ "gen_mode": "html",
+ "template_id": "plain",
+ "template_builtin": true,
+ "style_brief": "纯白底、深灰文字，仅以深浅蓝色强调，统一使用思源黑体，克制清晰。",
+ "skill": {
+  "id": "academic-talk",
+  "name": "学术汇报"
+ },
+ "images": [],
+ "created_at": "2026-12-17T17:15:42",
+ "published_at": "2026-12-17"
+}

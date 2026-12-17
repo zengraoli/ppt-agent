@@ -8,7 +8,7 @@ from fastapi.responses import FileResponse
 
 from .config import ROOT, get_settings
 from .db import init_db
-from .routers import assets, conversations, decks, files, fonts, messages, templates
+from .routers import assets, conversations, decks, files, fonts, messages, showcase, skills, templates
 from .services.assets import resolve_src
 
 
@@ -28,11 +28,13 @@ async def lifespan(app: FastAPI):
     init_db()
     from .db import SessionLocal
     from .services.fonts import sync_fonts
+    from .services import skills
     from .services.templates import sync_builtin
     db = SessionLocal()
     try:
         sync_fonts(db)
         sync_builtin(db)
+        skills.sync_builtin(db)
     finally:
         db.close()
     yield
@@ -40,12 +42,12 @@ async def lifespan(app: FastAPI):
 
 def create_app() -> FastAPI:
     setup_logging()
-    app = FastAPI(title="ppt-agent", version="0.2.0", lifespan=lifespan)
+    app = FastAPI(title="ppt-agent", version="0.3.2", lifespan=lifespan)
 
     @app.get("/api/health")
     def health():
         s = get_settings()
-        return {"status": "ok", "version": "0.2.0", "openai_configured": bool(s.openai_api_key),
+        return {"status": "ok", "version": "0.3.2", "openai_configured": bool(s.openai_api_key),
                 "deepseek_configured": bool(s.deepseek_api_key)}
 
     app.include_router(conversations.router)
@@ -53,6 +55,8 @@ def create_app() -> FastAPI:
     app.include_router(messages.router)
     app.include_router(decks.router)
     app.include_router(templates.router)
+    app.include_router(skills.router)
+    app.include_router(showcase.router)
     app.include_router(fonts.router)
     app.include_router(assets.router)
 

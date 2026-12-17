@@ -42,6 +42,14 @@ class Settings(BaseSettings):
     def builtin_templates_path(self) -> Path:
         return ROOT / "assets" / "templates"
 
+    @property
+    def builtin_skills_path(self) -> Path:
+        return ROOT / "assets" / "skills"
+
+    @property
+    def builtin_demos_path(self) -> Path:
+        return ROOT / "assets" / "demos"
+
 
 @lru_cache
 def get_settings() -> Settings:

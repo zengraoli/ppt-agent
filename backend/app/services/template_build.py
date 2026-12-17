@@ -27,7 +27,7 @@ FONT_MAP = [  # (pattern, open-source family)
     (re.compile(r"宋|Song|Times|Georgia|Serif|明朝|Ming", re.I), "Noto Serif SC"),
     (re.compile(r"雅黑|YaHei|黑体|Hei|等线|DengXian|Arial|Calibri|PingFang|Helvetica|Segoe|思源黑|Source Han Sans|Noto Sans", re.I), "Noto Sans SC"),
 ]
-IMPORT_VERSION = 3  # bump when the assembly changes; older imports of the same file are not reused
+IMPORT_VERSION = 4  # bump when the assembly changes; older imports of the same file are not reused
 MAX_DECOR_IMAGES = 6
 MAX_DECOR_AREA = 0.12  # rules: prefer content pages whose corner art is small
 CORNER_ART_H = 0.25    # corner art is scaled down to at most 25 % of the page height and pinned to its corner
@@ -572,6 +572,10 @@ def import_pptx(db: Session, path: Path, filename: str, name: str | None = None,
     db.add(row)
     db.commit()
     progress("preview", "生成预览", "done")
+    progress("check", "检查封面和目录", "start")
+    from .template_check import run_check
+    run_check(tid, use_model=use_model)  # v0.3.2: errors are recorded in the template, the import still succeeds
+    progress("check", "检查封面和目录", "done")
     return {"template": info(load_template(tid), row), "report": report}
 
 

@@ -13,6 +13,7 @@ CONTENT_LAYOUTS = ["bullets", "cards", "image_text", "flow", "timeline", "table"
 LAYOUT_MODULES = {name: importlib.import_module(f".layouts.{name}", __package__) for name in
                   ["cover", "toc", "section", "big_image", "statement", "end", *CONTENT_LAYOUTS]}
 MIN_MARGIN_X, MIN_MARGIN_Y, PAD = 72, 48, 16
+ONE_COL_W = 640  # toc in a text_area narrower than this: one column (two columns of number + text need about this much)
 
 
 def blend(a: str, b: str, t: float) -> str:  # kept for callers importing it from here
@@ -30,7 +31,7 @@ def background_color(template: dict, kind: str) -> str:
     bg = template["backgrounds"][bg_kind(template, kind)]
     if bg.get("src"):
         d = template_dir(template["id"])
-        sa = bg.get("safe_area") or {"x": 0.1, "y": 0.1, "w": 0.8, "h": 0.8}
+        sa = bg.get("text_area") or bg.get("safe_area") or {"x": 0.1, "y": 0.1, "w": 0.8, "h": 0.8}
         if d:
             c = image_bg_color(str(d / bg["src"]), sa["x"], sa["y"], sa["w"], sa["h"])
             if c:
@@ -44,6 +45,13 @@ def theme_for(template: dict, title_font: str | None = None, body_font: str | No
 
 
 def area_for(bg: dict) -> Rect:
+    ta = bg.get("text_area")
+    if ta:  # chosen by the template check (v0.3.2): used as is, no fallback to the centred default
+        x0 = max(ta["x"] * W + PAD, MIN_MARGIN_X)
+        y0 = max(ta["y"] * H + PAD, MIN_MARGIN_Y)
+        x1 = min((ta["x"] + ta["w"]) * W - PAD, W - MIN_MARGIN_X)
+        y1 = min((ta["y"] + ta["h"]) * H - PAD, H - MIN_MARGIN_Y)
+        return Rect(x0, y0, max(1, x1 - x0), max(1, y1 - y0))
     sa = bg.get("safe_area") or {"x": 0.08, "y": 0.08, "w": 0.84, "h": 0.84}
     x0 = max(sa["x"] * W + PAD, MIN_MARGIN_X)
     y0 = max(sa["y"] * H + PAD, MIN_MARGIN_Y)
@@ -56,11 +64,15 @@ def area_for(bg: dict) -> Rect:
     return Rect(x0, y0, x1 - x0, y1 - y0)
 
 
-def decor_elements(template: dict, kind: str) -> list[dict]:
-    """Template v2 decor for a page kind, as locked elements with fresh ids (drawn under the content)."""
+def decor_elements(template: dict, kind: str, layout: str | None = None) -> list[dict]:
+    """Template v2 decor for a page kind, as locked elements with fresh ids (drawn under the content). A part marked
+    "with_title" belongs to the top title (e.g. the bar left of it) and is left out on statement pages, which have none."""
     out = []
     for d in (template.get("decor") or {}).get(kind) or []:
+        if d.get("with_title") and layout == "statement":
+            continue
         el = json.loads(json.dumps(d))
+        el.pop("with_title", None)
         el.update(id=uuid.uuid4().hex[:10], locked=True, role="decor")
         if el.get("type") == "image" and el.get("image", {}).get("src") and not el["image"]["src"].startswith("/"):
             el["image"]["src"] = f"/assets/templates/{template['id']}/{el['image']['src']}"
@@ -95,6 +107,9 @@ def make_ctx(template: dict, theme: dict, kind: str, images: dict | None, sectio
         ctx.card_radius = int(cc["radius"])
     if (comp.get("callout") or {}).get("radius") is not None:
         ctx.callout_radius = int(comp["callout"]["radius"])
+    if bg.get("text_area"):
+        ctx.align = bg["text_area"].get("align") or "center"
+        ctx.one_col = ctx.area.w < ONE_COL_W
     if kind == "content":  # content layouts plus big_image / statement share the content page slots
         ctx.slots = dict((template.get("slots") or {}).get("content") or {})
     return ctx
@@ -116,7 +131,7 @@ def _layout(content: dict, template: dict, theme: dict, images: dict | None, sec
     bk = bg_kind(template, kind)
     bg = template["backgrounds"][bk]
     pi = (page_index or 1) if lay in CONTENT_LAYOUTS else None
-    decor = decor_elements(template, kind)
+    decor = decor_elements(template, kind, lay)
 
     def run(cut: dict | None = None) -> Ctx:
         c = make_ctx(template, theme, kind, images, section_index, pi)

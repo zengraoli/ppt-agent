@@ -1,5 +1,5 @@
-import { Check, ChevronDown, ExternalLink, Globe, LayoutTemplate, Minus, Pencil, Plus, Sparkles, Trash2, Upload, X } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { BookOpen, Check, ChevronDown, ExternalLink, Globe, LayoutTemplate, Minus, Pencil, Plus, Sparkles, Trash2, Upload, X } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
 import { api } from '@/api/client'
 import type { LayoutName, Outline, OutlineSlide, PictureSource, TemplateInfo } from '@/api/types'
 import { GenModeGuide, HelpButton } from '@/components/GenModeGuide'
@@ -83,6 +83,9 @@ export function OutlineCard({ initial, active }: { initial: Outline; active: boo
   const [newPoint, setNewPoint] = useState<string | null>(null)
   const [guide, setGuide] = useState(false)
   const send = useChat((s) => s.send)
+  const skill = useChat((s) => s.conv?.skill)
+  // v0.3.2 F6: a skill picked above the input that hasn't been sent yet; approving now would silently drop it
+  const skillPending = useChat((s) => s.nextSkill !== undefined && (s.nextSkill?.id ?? null) !== (s.conv?.skill?.id ?? null))
   useEffect(() => { api.listTemplates().then(setTemplates).catch(() => undefined) }, [])
 
   const total = o.sections.reduce((n, s) => n + s.slides.length, 0)
@@ -102,6 +105,19 @@ export function OutlineCard({ initial, active }: { initial: Outline; active: boo
     const outline = { ...o, page_count: pageCount, template_id: o.template_id ?? tpl?.id, image_sources: sources, gen_mode: genMode }
     send({ outline_approval: outline }, { kind: 'outline_approval', content: { outline } })
   }
+  // typing "继续" in the input approves the card as it is now (v0.3.2 15.2 item 4): same function as the button
+  const approveRef = useRef(approve)
+  approveRef.current = approve
+  const setApprover = useChat((s) => s.setApprover)
+  useEffect(() => {
+    if (!active) return
+    const fn = () => approveRef.current()
+    setApprover(fn)
+    return () => { if (useChat.getState().approver === fn) setApprover(null) }
+  }, [active, setApprover])
+  // v0.3.2 17.2: the page count differs from the pages listed below
+  const diff = pageCount - total
+  const replanText = diff ? `请按 ${pageCount} 页重新规划大纲` : '请重新规划大纲'
 
   return (
     <div data-testid="outline-card" className={cn('overflow-hidden rounded-xl border border-line bg-chalk', !active && 'opacity-75')}>
@@ -118,6 +134,12 @@ export function OutlineCard({ initial, active }: { initial: Outline; active: boo
           <MetaField label="目标" value={o.goal} active={active} onChange={(v) => update((d) => { d.goal = v })} />
           <MetaField label="主线" value={o.storyline} active={active} onChange={(v) => update((d) => { d.storyline = v })} />
         </div>
+        {skill && (
+          <div data-testid="skill-row" className="mt-3 flex items-center gap-3 text-[13px]">
+            <span className="text-graphite">技能</span>
+            <span className="flex items-center gap-1.5 font-medium"><BookOpen size={13} /> {skill.name}</span>
+          </div>
+        )}
         <div className="mt-3 flex flex-wrap items-center gap-x-8 gap-y-3 text-[13px]">
           <div className="flex items-center gap-3">
             <span className="text-graphite">页数</span>
@@ -128,6 +150,13 @@ export function OutlineCard({ initial, active }: { initial: Outline; active: boo
             </div>
           </div>
         </div>
+        {active && diff !== 0 && (
+          <div data-testid="page-count-hint" className="mt-1.5 text-xs text-mist">
+            {diff > 0
+              ? `比下面的大纲多 ${diff} 页。直接确认的话，这 ${diff} 页由 agent 在生成时自己补；想先看到补的是什么，点"按 ${pageCount} 页重新规划"。`
+              : `比下面的大纲少 ${-diff} 页。直接确认的话，由 agent 在生成时合并或删掉 ${-diff} 页；想自己定删哪一页，用每页右边的删除按钮。`}
+          </div>
+        )}
         <div className="mt-3 flex flex-wrap items-center gap-3 text-[13px]">
           <span className="text-graphite">生成方式</span>
           <div data-testid="gen-mode" className="inline-flex min-w-0 max-w-full flex-wrap gap-0.5 rounded-lg border border-line bg-paper p-0.5">
@@ -263,8 +292,10 @@ export function OutlineCard({ initial, active }: { initial: Outline; active: boo
             if (endIdx >= 0) last.slides.splice(endIdx, 0, slide); else last.slides.push(slide)
             d.page_count = (d.page_count ?? total) + 1
           })}><Plus size={14} /> 加一页</button>
-          <Button variant="ghost" className="ml-auto text-graphite" onClick={() => send({ text: '请重新规划大纲' }, { kind: 'text', content: { text: '请重新规划大纲' } })}>重新规划</Button>
-          <Button onClick={approve}>确认并生成</Button>
+          <Button data-testid="replan-outline" variant="ghost" className="ml-auto text-graphite" onClick={() => send({ text: replanText }, { kind: 'text', content: { text: replanText } })}>
+            {diff ? `按 ${pageCount} 页重新规划` : '重新规划'}</Button>
+          {skillPending && <span data-testid="skill-pending-hint" className="text-xs text-mist">技能换了，先点重新规划</span>}
+          <Button data-testid="approve-outline" onClick={approve} disabled={skillPending}>确认并生成</Button>
         </div>
       )}
       <GenModeGuide open={guide} onOpenChange={setGuide} />

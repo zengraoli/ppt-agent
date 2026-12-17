@@ -1,8 +1,8 @@
-import { ChevronDown, LayoutTemplate, Paperclip, Sparkles } from 'lucide-react'
+import { ChevronDown, LayoutTemplate, Paperclip, Sparkles, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { api } from '@/api/client'
-import type { TemplateInfo } from '@/api/types'
+import type { GenMode, SkillList, SkillSummary, TemplateInfo } from '@/api/types'
 import { FileChip } from '@/chat/FileChip'
 import { GUIDE_VERSION, GenModeGuide, HelpButton } from '@/components/GenModeGuide'
 import { Button, Spinner } from '@/components/ui/button'
@@ -10,6 +10,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { pastedFiles } from '@/lib/paste'
 import { cn } from '@/lib/utils'
 import { useUi } from '@/store/ui'
+import { SkillPicker } from '@/skills/SkillPicker'
 import { TemplateThumb } from '@/templates/TemplateThumb'
 
 export const ACCEPT = '.pdf,.docx,.pptx,.xlsx,.csv,.md,.markdown,.txt,.png,.jpg,.jpeg,.doc,.ppt'
@@ -19,8 +20,13 @@ export default function Home() {
   const [files, setFiles] = useState<File[]>([])
   const [templates, setTemplates] = useState<TemplateInfo[]>([])
   const loc = useLocation()
-  const [templateId, setTemplateId] = useState<string | null>((loc.state as { templateId?: string } | null)?.templateId ?? null)
-  const [genMode, setGenMode] = useState<'template' | 'html'>('template')  // not remembered between visits (11.1)
+  // the skill library ("使用这个技能") and the showcase ("照这个做") come here with a state (v0.3.2 10)
+  const from = (loc.state ?? {}) as { templateId?: string; skillId?: string; genMode?: GenMode; styleHint?: string }
+  const [templateId, setTemplateId] = useState<string | null>(from.templateId ?? null)
+  const [genMode, setGenMode] = useState<'template' | 'html'>(from.genMode ?? 'template')  // not remembered between visits (11.1)
+  const [skills, setSkills] = useState<SkillList | null>(null)
+  const [skillId, setSkillId] = useState<string | null>(from.skillId ?? null)
+  const [styleHint, setStyleHint] = useState(from.styleHint ?? '')
   const guideSeen = useUi((s) => s.guideSeen)
   const [guide, setGuide] = useState(guideSeen < GUIDE_VERSION)
   const closeGuide = (v: boolean) => { setGuide(v); if (!v) useUi.getState().setGuideSeen(GUIDE_VERSION) }
@@ -30,6 +36,18 @@ export default function Home() {
   const navigate = useNavigate()
 
   useEffect(() => { api.listTemplates().then(setTemplates).catch(() => undefined) }, [])
+  useEffect(() => {
+    api.listSkills().then((l) => {
+      setSkills(l)
+      const s = l.skills.find((x) => x.id === from.skillId)
+      if (from.skillId && !s) setSkillId(null)  // the skill is gone: ignore it
+      else if (s?.gen_mode && !from.genMode) setGenMode(s.gen_mode)
+    }).catch(() => undefined)
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (from.templateId && templates.length && !templates.some((t) => t.id === from.templateId)) setTemplateId(null) }, [templates]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // a skill that suggests a generation mode switches to it; changing the mode afterwards is the user's choice
+  const pickSkill = (s: SkillSummary | null) => { setSkillId(s?.id ?? null); if (s?.gen_mode) setGenMode(s.gen_mode) }
 
   const addFiles = (list: FileList | File[] | null) => {
     if (!list) return
@@ -49,7 +67,8 @@ export default function Home() {
       const conv = await api.createConversation()
       const uploaded = []
       for (const f of files) uploaded.push(await api.uploadFile(conv.id, f))
-      navigate(`/c/${conv.id}`, { state: { initial: { text: text.trim(), file_ids: uploaded.map((u) => u.id), files: uploaded, gen_mode: genMode, template_id: genMode === 'html' ? null : templateId } } })
+      navigate(`/c/${conv.id}`, { state: { initial: { text: text.trim(), file_ids: uploaded.map((u) => u.id), files: uploaded, gen_mode: genMode, template_id: genMode === 'html' ? null : templateId,
+        ...(skillId ? { skill_id: skillId } : {}), ...(styleHint ? { style_hint: styleHint } : {}) } } })
     } catch (e) {
       setError((e as Error).message)
       setBusy(false)
@@ -77,7 +96,7 @@ export default function Home() {
               {files.map((f, i) => <FileChip key={i} name={f.name} size={f.size} onRemove={() => setFiles(files.filter((_, j) => j !== i))} />)}
             </div>
           )}
-          <div className="mt-3.5 flex items-center border-t border-line pt-3.5">
+          <div className="mt-3.5 flex flex-wrap items-center gap-y-2 border-t border-line pt-3.5">
             <button onClick={() => input.current?.click()} className="flex items-center gap-1.5 text-[13px] text-graphite hover:text-ink cursor-pointer">
               <Paperclip size={16} /> 上传文件
             </button>
@@ -99,11 +118,18 @@ export default function Home() {
               </button>
             </div>
             <HelpButton testId="gen-mode-help" onClick={() => setGuide(true)} className="ml-2" />
+            <SkillPicker skills={skills} value={skillId} onChange={pickSkill} className="ml-3" />
             <Button className="ml-auto" onClick={start} disabled={busy || (!text.trim() && !files.length)}>
               {busy && <Spinner />} 开始
             </Button>
           </div>
         </div>
+        {styleHint && (
+          <div data-testid="style-hint" className="mt-3 flex items-start gap-2 rounded-md border border-line bg-chalk px-3 py-2 text-xs text-graphite">
+            <span className="min-w-0 flex-1">风格参考（来自精品示例）：{styleHint}</span>
+            <button title="不用这个风格参考" onClick={() => setStyleHint('')} className="text-mist hover:text-ink cursor-pointer"><X size={13} /></button>
+          </div>
+        )}
         <p className="mt-3.5 text-xs text-mist">支持 PDF、Word、PPT、Excel、Markdown 和图片。</p>
         {error && <p className="mt-2 text-[13px] text-laser">{error}</p>}
         <div className="mt-11 flex items-center justify-between">

@@ -19,6 +19,7 @@ export interface SendBody {
   text?: string; file_ids?: string[]; answers?: { id: string; question: string; answer: string }[]
   outline_approval?: unknown; annotations?: unknown[]; snapshots?: { slide_id: string; data_url: string }[]; retry?: boolean
   gen_mode?: 'template' | 'html'; template_id?: string | null
+  skill_id?: string; style_hint?: string  // v0.3.2: "" removes the skill
 }
 
 interface ChatState {
@@ -30,6 +31,13 @@ interface ChatState {
   pending: UIMessage | null
   error: string | null
   controller: AbortController | null
+  /** skill picked above the input before there is a deck, sent with the next message (v0.3.2): undefined = unchanged, null = none */
+  nextSkill: { id: string; name: string } | null | undefined
+  setNextSkill: (s: { id: string; name: string } | null | undefined) => void
+  /** approves the editable outline card with what it shows now (v0.3.2 15.2 item 4); null = no editable card */
+  approver: (() => void) | null
+  setApprover: (fn: (() => void) | null) => void
+  withdraw: () => Promise<void>
   open: (id: string) => Promise<void>
   refresh: () => Promise<void>
   send: (body: SendBody, optimistic?: Partial<UIMessage>) => Promise<void>
@@ -37,12 +45,25 @@ interface ChatState {
 }
 
 export const useChat = create<ChatState>((set, get) => ({
-  convId: null, conv: null, messages: [], streaming: false, live: [], pending: null, error: null, controller: null,
+  convId: null, conv: null, messages: [], streaming: false, live: [], pending: null, error: null, controller: null, nextSkill: undefined,
+  setNextSkill: (s) => set({ nextSkill: s }),
+  approver: null,
+  setApprover: (fn) => set({ approver: fn }),
+  withdraw: async () => {
+    const id = get().convId
+    if (!id || get().streaming) return
+    try {
+      const conv = await api.withdrawApproval(id)
+      if (get().convId === id) set({ conv, messages: conv.messages, error: null })
+    } catch (e) {
+      set({ error: (e as Error).message })
+    }
+  },
 
   open: async (id) => {
     if (get().convId !== id) {
       get().controller?.abort()
-      set({ convId: id, conv: null, messages: [], live: [], pending: null, error: null, streaming: false })
+      set({ convId: id, conv: null, messages: [], live: [], pending: null, error: null, streaming: false, nextSkill: undefined })
       useDeck.getState().reset()
     }
     const conv = await api.getConversation(id)
@@ -78,6 +99,11 @@ export const useChat = create<ChatState>((set, get) => ({
   send: async (body, optimistic) => {
     const id = get().convId
     if (!id || get().streaming) return
+    const next = get().nextSkill
+    if (next !== undefined && body.skill_id === undefined && !body.outline_approval) {
+      body = { ...body, skill_id: next ? next.id : '' }
+      set({ nextSkill: undefined })
+    }
     const controller = new AbortController()
     const pending: UIMessage | null = optimistic
       ? { id: 'pending', seq: 1e9, role: 'user', kind: 'text', content: {}, ...optimistic } as UIMessage
@@ -125,6 +151,11 @@ export const useChat = create<ChatState>((set, get) => ({
       if (get().convId === id) {
         set({ streaming: false, controller: null })
         await get().refresh()
+        // the run may still be closing on the server right after a stop; wait so the stop actions show up (15.2 item 3)
+        for (let i = 0; i < 10 && get().convId === id && get().conv?.running && !get().streaming; i++) {
+          await new Promise((r) => setTimeout(r, 300))
+          await get().refresh()
+        }
         set({ live: [], pending: null })
         const conv = get().conv
         if (conv?.deck_id) await useDeck.getState().load(conv.deck_id, true)

@@ -1,0 +1,25 @@
+{
+ "id": "courseware-buoyancy",
+ "title": "浮力｜第一课时",
+ "pages": 12,
+ "gen_mode": "template",
+ "template_id": "plain",
+ "template_builtin": true,
+ "style_brief": "",
+ "skill": {
+  "id": "courseware",
+  "name": "教学课件"
+ },
+ "images": [
+  {
+   "file": "321c9bdb9afa4a5f.jpg",
+   "origin": "ai"
+  },
+  {
+   "file": "08f088eae9594f69.jpg",
+   "origin": "ai"
+  }
+ ],
+ "created_at": "2026-12-17T17:15:43",
+ "published_at": "2026-12-17"
+}

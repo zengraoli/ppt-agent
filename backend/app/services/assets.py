@@ -62,6 +62,10 @@ def resolve_src(src: str) -> Path | None:
         d = template_dir(parts[0])
         p = (d / parts[1]).resolve() if d else None
         return p if p and d and p.is_relative_to(d.resolve()) else None
+    for prefix, base in (("/assets/demos/", get_settings().builtin_demos_path), ("/assets/showcase/", get_settings().data_path / "showcase")):
+        if src.startswith(prefix):  # showcase entries (v0.3.2 9): shipped in assets/demos, collected in data/showcase
+            p = (base / src[len(prefix):]).resolve()
+            return p if p.is_relative_to(base.resolve()) and p != base.resolve() else None
     if src.startswith("/assets/"):
         p = (assets_dir() / src[len("/assets/"):]).resolve()
         return p if p.is_relative_to(assets_dir().resolve()) else None

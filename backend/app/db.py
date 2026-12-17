@@ -36,7 +36,7 @@ def init_db(url: str | None = None) -> None:
 
 
 # columns added after the first release; create_all() does not alter existing tables (v0.3.1 task doc 10.1)
-ADDED_COLUMNS = {"conversations": {"gen_mode": "VARCHAR"}}
+ADDED_COLUMNS = {"conversations": {"gen_mode": "VARCHAR", "skill_json": "TEXT"}}
 
 
 def _add_missing_columns(engine) -> None:

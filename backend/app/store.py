@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 from .models import Conversation, Message
 
 UI_KINDS = {"text", "questions", "answers", "outline", "outline_approval", "annotations", "deck_card", "error",
-            "tool_step", "sources"}
+            "tool_step", "sources", "approval_withdrawn"}
 
 
 def add_message(db: Session, conv_id: str, role: str, kind: str, content, tokens: int = 0) -> Message:
@@ -33,9 +33,16 @@ def message_dict(m: Message) -> dict:
             "created_at": m.created_at.isoformat() if m.created_at else None}
 
 
+def _skill_brief(c: Conversation) -> dict | None:
+    """The mounted skill for the conversation page (v0.3.2 4.4): no rule text."""
+    s = Conversation.loads(c.skill_json)
+    return {k: s.get(k) for k in ("id", "name", "version", "category")} if s else None
+
+
 def conv_dict(c: Conversation) -> dict:
     return {"id": c.id, "title": c.title, "stage": c.stage, "deck_id": c.deck_id, "template_id": c.template_id, "gen_mode": c.gen_mode,
             "image_mode": c.image_mode, "outline": Conversation.loads(c.outline_json),
             "requirements": Conversation.loads(c.requirements_json),
+            "skill": _skill_brief(c),
             "created_at": c.created_at.isoformat() if c.created_at else None,
             "updated_at": c.updated_at.isoformat() if c.updated_at else None}
